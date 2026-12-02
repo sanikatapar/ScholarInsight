@@ -1,0 +1,156 @@
+[
+  {
+    "dataset_key": "udise_plus_2025_26",
+    "name": "UDISE+ School Education & District Highlights (2023-24 to 2025-26)",
+    "department": "Department of School Education & Literacy (DoSEL), Ministry of Education, Govt. of India",
+    "reference_period": "Academic Years 2023-24, 2024-25, and 2025-26 (Latest: 2025-26)",
+    "publication_year": "2026",
+    "download_date": "2026-11-29",
+    "source_url": "https://udiseplus.gov.in/",
+    "api_endpoint": "https://api.udiseplus.gov.in/open-services/v1.1/",
+    "granularity": "National, 36 States/UTs (3-year series), and 784 Districts (2025-26)",
+    "record_counts": {
+      "state_year_rows": 111,
+      "district_rows_2025_26": 784
+    },
+    "status": "Active Primary",
+    "key_indicators": [
+      "Total schools & management split (Govt, Aided, Private)",
+      "NEP 2020 stage enrolment (Foundational, Preparatory, Middle, Secondary)",
+      "Teachers, gender split & stage-wise PTR",
+      "Infrastructure % (Electricity, Drinking Water, Girls' Toilets, Computers, Internet, Smart Classrooms)",
+      "Dropout rates & stage transition rates",
+      "PGI-D District Performance Score & Grade"
+    ],
+    "limitations": "District open-API micro-table (784 districts) provides stage & social-category totals rather than district-level student gender totals (student/teacher gender breakdown is published at State/UT and National levels). Official GER follows NEP 5+3+3+4 age groups."
+  },
+  {
+    "dataset_key": "aishe_2023_24",
+    "name": "AISHE Final Report 2023-24 (All India Survey on Higher Education)",
+    "department": "Department of Higher Education, Ministry of Education, Govt. of India",
+    "reference_period": "Academic Year 2023-24",
+    "publication_year": "2026",
+    "download_date": "2026-11-29",
+    "source_url": "https://aishe.gov.in/",
+    "document_url": "https://cdnbbsr.s3waas.gov.in/s392049debbe566ca5782a3045cf300a3c/uploads/2026/07/202607131602421770.pdf",
+    "granularity": "National + 36 States/UTs",
+    "record_counts": {
+      "rows": 37
+    },
+    "status": "Active Primary",
+    "key_indicators": [
+      "Universities (1,289), Colleges (48,246), Standalone Institutions (15,221)",
+      "Total higher education enrolment (4,50,01,123) by gender, level (Ph.D., PG, UG, Diploma) and SC/ST/OBC",
+      "Gross Enrolment Ratio (GER 18-23 yrs: 30.0%) & Gender Parity Index (GPI: 1.08)",
+      "College density per lakh 18-23 population (32) & Teachers (17,32,294) / PTR (25)"
+    ],
+    "limitations": "State/UT-level final report aggregates (district-level AISHE institution tables are not published at full GER/enrolment granularity in the PDF report). Per official Table 19 notes, AISHE 2023-24 GER denominator uses Census 2011-based 18-23 age-group population."
+  },
+  {
+    "dataset_key": "plfs_2025",
+    "name": "PLFS Annual Report 2025 (Periodic Labour Force Survey)",
+    "department": "National Statistics Office (NSO), Ministry of Statistics & Programme Implementation (MoSPI)",
+    "reference_period": "Calendar Year January - December 2025",
+    "publication_year": "2026 (March 2026; Revised May 2026)",
+    "download_date": "2026-11-29",
+    "source_url": "https://www.mospi.gov.in/",
+    "document_url": "https://www.mospi.gov.in/uploads/publications_reports/publications_reports1780040415321_0624fb13-fb47-40bc-b470-7c7e9635c3ef_PLFS_2025_F_REV_29052026.pdf",
+    "granularity": "National + 36 States/UTs across Rural/Urban/All, Male/Female/Person, 10 Education Levels",
+    "record_counts": {
+      "literacy_rows": 111,
+      "education_employment_rows": 3330
+    },
+    "status": "Active Primary",
+    "key_indicators": [
+      "2025 Literacy Rate (Age 7+ All-India: 81.1%, Male: 87.5%, Female: 74.9%) by Rural/Urban",
+      "Labour Force Participation Rate (LFPR, 15+ Usual Status ps+ss)",
+      "Worker Population Ratio (WPR, 15+)",
+      "Unemployment Rate (UR, 15+) across 10 educational levels (All India UR: 3.1%, Graduate UR: 11.2%)"
+    ],
+    "limitations": "Household sample survey estimates (Usual Status ps+ss for ages 15+, calendar year 2025 revamped sampling design); must not be treated as a decennial Census enumeration or pooled directly with school enrolment counts."
+  },
+  {
+    "dataset_key": "population_projections_2011_2036",
+    "name": "Population Projections for India & States 2011-2036 (Technical Group Report)",
+    "department": "National Commission on Population, Ministry of Health & Family Welfare (MoHFW)",
+    "reference_period": "2011 Census Base + Quinquennial Projections (2016, 2021, 2026, 2031, 2036)",
+    "publication_year": "2019 (Official Continuing Series)",
+    "download_date": "2026-11-29",
+    "source_url": "https://nhm.gov.in/New_Updates_2018/Report_Population_Projection_2019.pdf",
+    "granularity": "National + 36 States/UTs",
+    "record_counts": {
+      "rows": 37
+    },
+    "status": "Active Supporting",
+    "key_indicators": [
+      "2011 Census Total Population (1,210,855,000)",
+      "2026 Official Projected Population (1,423,435,000; Male 729.6M, Female 693.8M)",
+      "2031 & 2036 State-wise Demographic Projections"
+    ],
+    "limitations": "Official demographic projections interpolated/extrapolated from Census 2011 cohort-component methodology rather than direct Census counts."
+  },
+  {
+    "dataset_key": "census_pca_2011_historical",
+    "name": "Census of India 2011 \u2014 Primary Census Abstract (Historical Baseline)",
+    "department": "Office of the Registrar General & Census Commissioner, Ministry of Home Affairs",
+    "reference_period": "Census 2011",
+    "publication_year": "2013",
+    "download_date": "Retained Legacy Baseline",
+    "source_url": "https://censusindia.gov.in/",
+    "granularity": "640 Census Districts (Baseline)",
+    "record_counts": {
+      "rows": 640
+    },
+    "status": "Historical Baseline",
+    "key_indicators": [
+      "District Total Population",
+      "2011 Literacy Rate (Overall/Male/Female)",
+      "SC/ST Population Shares",
+      "Urbanization Rate"
+    ],
+    "limitations": "Retained strictly as the historical Census baseline prior to 2014-2025 state/district reorganizations."
+  },
+  {
+    "dataset_key": "udise_2015_16_historical",
+    "name": "U-DISE 2015-16 District & State Archive (Historical Baseline)",
+    "department": "National University of Educational Planning and Administration (NUEPA) / DoSEL",
+    "reference_period": "Academic Year 2015-16",
+    "publication_year": "2016",
+    "download_date": "Retained Legacy Baseline",
+    "source_url": "https://udiseplus.gov.in/",
+    "granularity": "680 Historical Districts & 36 States/UTs",
+    "record_counts": {
+      "district_rows": 680,
+      "elementary_state_rows": 36
+    },
+    "status": "Historical Baseline",
+    "key_indicators": [
+      "2015-16 Elementary Schools & Enrolment",
+      "2015-16 Electricity, Girls' Toilet, Computer Coverage",
+      "GeoJSON 594-polygon district linkage"
+    ],
+    "limitations": "Covers pre-2017 district boundaries (680 districts) and pre-NEP Elementary definitions; retained for longitudinal infrastructure shift comparison and legacy district map comparison."
+  },
+  {
+    "dataset_key": "nsp_scholarship_schemes_2025",
+    "name": "National Scholarship Portal (NSP) & AICTE/UGC Central Schemes Reference",
+    "department": "Department of Higher Education, DoSEL, MoMA, MoSJE, MoTA, AICTE, UGC",
+    "reference_period": "2024-25 / 2025-26 Scheme Guidelines",
+    "publication_year": "2025",
+    "download_date": "Curated Official Reference",
+    "source_url": "https://scholarships.gov.in/",
+    "granularity": "8 Central Scholarship Schemes & 23 Rule Criteria",
+    "record_counts": {
+      "schemes": 8,
+      "rules": 23
+    },
+    "status": "Active Reference",
+    "key_indicators": [
+      "Income ceilings",
+      "Minimum academic cutoffs",
+      "Annual grant amounts",
+      "Budget allocated & disbursed estimates"
+    ],
+    "limitations": "Scheme allocation/disbursement baselines represent scheme-level reference parameters for funding simulation."
+  }
+]

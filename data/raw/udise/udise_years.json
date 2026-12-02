@@ -1,0 +1,54 @@
+[
+  {
+    "yearId": 12,
+    "yearDesc": "2025-26"
+  },
+  {
+    "yearId": 11,
+    "yearDesc": "2024-25"
+  },
+  {
+    "yearId": 10,
+    "yearDesc": "2023-24"
+  },
+  {
+    "yearId": 9,
+    "yearDesc": "2022-23"
+  },
+  {
+    "yearId": 8,
+    "yearDesc": "2021-22"
+  },
+  {
+    "yearId": 7,
+    "yearDesc": "2020-21"
+  },
+  {
+    "yearId": 6,
+    "yearDesc": "2019-20"
+  },
+  {
+    "yearId": 5,
+    "yearDesc": "2018-19"
+  },
+  {
+    "yearId": 4,
+    "yearDesc": "2017-18"
+  },
+  {
+    "yearId": 3,
+    "yearDesc": "2016-17"
+  },
+  {
+    "yearId": 2,
+    "yearDesc": "2015-16"
+  },
+  {
+    "yearId": 1,
+    "yearDesc": "2014-15"
+  },
+  {
+    "yearId": -1,
+    "yearDesc": "2013-14"
+  }
+]

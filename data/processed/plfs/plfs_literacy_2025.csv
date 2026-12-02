@@ -1,0 +1,112 @@
+state_name,survey_period,sector,male_literacy_7plus,male_literacy_5plus,female_literacy_7plus,female_literacy_5plus,person_literacy_7plus,person_literacy_5plus
+Andhra Pradesh,Jan-Dec 2025,rural,72.1,71.0,58.9,58.7,65.2,64.6
+Arunachal Pradesh,Jan-Dec 2025,rural,89.7,88.8,80.0,79.4,85.0,84.2
+Assam,Jan-Dec 2025,rural,90.3,89.5,84.0,83.3,87.1,86.4
+Bihar,Jan-Dec 2025,rural,79.9,78.4,63.9,63.2,71.7,70.6
+Chhattisgarh,Jan-Dec 2025,rural,86.7,85.1,71.8,70.8,79.2,77.9
+Delhi,Jan-Dec 2025,rural,91.4,91.3,81.8,81.8,87.1,87.0
+Goa,Jan-Dec 2025,rural,96.1,96.1,89.1,88.7,92.6,92.4
+Gujarat,Jan-Dec 2025,rural,88.8,86.7,70.6,69.1,79.8,78.0
+Haryana,Jan-Dec 2025,rural,88.4,86.7,72.1,71.0,80.5,79.1
+Himachal Pradesh,Jan-Dec 2025,rural,93.8,91.8,85.1,83.8,89.2,87.6
+Jharkhand,Jan-Dec 2025,rural,84.1,81.9,70.4,69.3,77.1,75.5
+Karnataka,Jan-Dec 2025,rural,85.8,84.7,71.7,71.1,78.7,77.8
+Kerala,Jan-Dec 2025,rural,96.0,94.1,92.8,90.7,94.3,92.3
+Madhya Pradesh,Jan-Dec 2025,rural,81.2,79.8,64.9,64.0,73.1,72.0
+Maharashtra,Jan-Dec 2025,rural,90.9,89.8,75.7,75.0,83.5,82.5
+Manipur,Jan-Dec 2025,rural,95.1,94.4,87.3,86.8,91.2,90.6
+Meghalaya,Jan-Dec 2025,rural,93.1,88.9,91.0,88.1,92.0,88.5
+Mizoram,Jan-Dec 2025,rural,99.7,98.8,99.7,98.1,99.7,98.4
+Nagaland,Jan-Dec 2025,rural,95.4,93.4,90.4,90.1,92.9,91.8
+Odisha,Jan-Dec 2025,rural,84.8,83.2,72.9,72.2,78.7,77.5
+Punjab,Jan-Dec 2025,rural,83.6,82.9,75.2,74.9,79.4,79.0
+Rajasthan,Jan-Dec 2025,rural,81.6,80.8,59.2,59.1,70.2,69.7
+Sikkim,Jan-Dec 2025,rural,88.6,88.0,81.6,81.9,85.4,85.3
+Tamil Nadu,Jan-Dec 2025,rural,88.2,87.8,76.7,76.8,82.3,82.1
+Telangana,Jan-Dec 2025,rural,75.0,74.4,58.1,57.9,66.4,66.1
+Tripura,Jan-Dec 2025,rural,90.3,89.8,85.6,84.5,87.8,87.0
+Uttarakhand,Jan-Dec 2025,rural,88.9,87.1,74.3,73.1,81.4,80.0
+Uttar Pradesh,Jan-Dec 2025,rural,84.5,82.9,67.1,66.2,75.6,74.4
+West Bengal,Jan-Dec 2025,rural,86.8,85.8,78.2,77.4,82.4,81.5
+Andaman & Nicobar Islands,Jan-Dec 2025,rural,91.3,91.0,80.8,80.5,86.0,85.7
+Chandigarh,Jan-Dec 2025,rural,,,,,,
+Dadra & Nagar Haveli and Daman & Diu,Jan-Dec 2025,rural,87.9,83.9,78.1,76.5,83.6,80.7
+Jammu & Kashmir,Jan-Dec 2025,rural,85.8,83.6,69.2,67.1,77.7,75.5
+Ladakh,Jan-Dec 2025,rural,88.7,86.9,70.8,69.4,79.9,78.2
+Lakshadweep,Jan-Dec 2025,rural,98.3,94.9,96.5,91.1,97.4,93.0
+Puducherry,Jan-Dec 2025,rural,97.3,97.1,85.3,81.8,91.1,89.1
+All India,Jan-Dec 2025,rural,84.8,83.4,70.3,69.5,77.4,76.4
+Andhra Pradesh,Jan-Dec 2025,urban,87.8,86.6,77.5,76.8,82.5,81.6
+Arunachal Pradesh,Jan-Dec 2025,urban,97.0,95.5,88.9,86.6,93.0,91.1
+Assam,Jan-Dec 2025,urban,96.8,96.1,92.1,91.6,94.4,93.8
+Bihar,Jan-Dec 2025,urban,89.2,88.2,78.1,77.3,83.9,83.0
+Chhattisgarh,Jan-Dec 2025,urban,93.3,91.6,83.7,83.1,88.5,87.3
+Delhi,Jan-Dec 2025,urban,93.0,92.5,84.5,84.3,89.1,88.7
+Goa,Jan-Dec 2025,urban,97.5,96.4,88.3,87.5,93.1,92.1
+Gujarat,Jan-Dec 2025,urban,94.9,93.4,87.5,86.7,91.3,90.2
+Haryana,Jan-Dec 2025,urban,92.7,90.8,82.8,81.5,88.1,86.4
+Himachal Pradesh,Jan-Dec 2025,urban,95.2,94.4,91.6,90.6,93.5,92.6
+Jharkhand,Jan-Dec 2025,urban,93.9,91.9,84.7,83.0,89.4,87.5
+Karnataka,Jan-Dec 2025,urban,94.7,93.9,87.8,87.0,91.2,90.5
+Kerala,Jan-Dec 2025,urban,97.9,96.0,96.2,94.4,97.0,95.1
+Madhya Pradesh,Jan-Dec 2025,urban,93.2,91.0,81.5,80.2,87.5,85.8
+Maharashtra,Jan-Dec 2025,urban,95.7,94.7,89.7,89.0,92.8,91.9
+Manipur,Jan-Dec 2025,urban,97.8,97.0,92.8,92.7,95.2,94.8
+Meghalaya,Jan-Dec 2025,urban,98.7,96.6,97.4,94.9,98.0,95.7
+Mizoram,Jan-Dec 2025,urban,99.9,99.1,99.9,99.2,99.9,99.2
+Nagaland,Jan-Dec 2025,urban,98.2,97.5,97.6,97.1,97.9,97.3
+Odisha,Jan-Dec 2025,urban,93.3,92.0,85.7,84.5,89.5,88.3
+Punjab,Jan-Dec 2025,urban,90.1,89.1,81.8,80.7,86.1,85.1
+Rajasthan,Jan-Dec 2025,urban,91.4,89.8,75.7,75.0,83.8,82.7
+Sikkim,Jan-Dec 2025,urban,99.3,97.7,94.9,94.8,97.1,96.2
+Tamil Nadu,Jan-Dec 2025,urban,95.8,95.4,89.2,88.9,92.5,92.1
+Telangana,Jan-Dec 2025,urban,90.9,89.8,81.0,80.1,86.0,85.0
+Tripura,Jan-Dec 2025,urban,98.0,96.3,94.2,93.9,96.0,95.1
+Uttarakhand,Jan-Dec 2025,urban,93.6,92.0,87.3,86.0,90.5,89.1
+Uttar Pradesh,Jan-Dec 2025,urban,87.9,86.6,77.2,76.3,82.7,81.6
+West Bengal,Jan-Dec 2025,urban,93.2,92.0,86.4,85.6,89.7,88.8
+Andaman & Nicobar Islands,Jan-Dec 2025,urban,93.5,92.4,85.6,84.7,89.8,88.8
+Chandigarh,Jan-Dec 2025,urban,94.7,93.2,87.0,85.6,91.1,89.7
+Dadra & Nagar Haveli and Daman & Diu,Jan-Dec 2025,urban,93.6,90.9,80.2,79.8,88.3,86.5
+Jammu & Kashmir,Jan-Dec 2025,urban,90.7,88.8,80.9,79.1,86.1,84.2
+Ladakh,Jan-Dec 2025,urban,91.4,90.5,77.6,76.0,85.1,83.9
+Lakshadweep,Jan-Dec 2025,urban,97.0,95.0,89.9,88.4,93.0,91.3
+Puducherry,Jan-Dec 2025,urban,98.5,97.7,94.5,93.0,96.5,95.3
+All India,Jan-Dec 2025,urban,93.1,91.8,84.8,84.0,89.0,88.0
+Andhra Pradesh,Jan-Dec 2025,rural+urban,77.7,76.6,65.5,65.1,71.4,70.7
+Arunachal Pradesh,Jan-Dec 2025,rural+urban,91.0,90.0,81.6,80.7,86.4,85.5
+Assam,Jan-Dec 2025,rural+urban,91.2,90.3,85.0,84.3,88.1,87.3
+Bihar,Jan-Dec 2025,rural+urban,81.0,79.6,65.5,64.7,73.1,72.0
+Chhattisgarh,Jan-Dec 2025,rural+urban,88.0,86.4,74.2,73.3,81.1,79.8
+Delhi,Jan-Dec 2025,rural+urban,93.0,92.5,84.4,84.3,89.0,88.7
+Goa,Jan-Dec 2025,rural+urban,97.0,96.3,88.6,88.0,92.9,92.2
+Gujarat,Jan-Dec 2025,rural+urban,91.4,89.5,77.4,76.1,84.5,83.0
+Haryana,Jan-Dec 2025,rural+urban,90.3,88.5,76.8,75.6,83.9,82.4
+Himachal Pradesh,Jan-Dec 2025,rural+urban,94.0,92.2,85.9,84.6,89.8,88.3
+Jharkhand,Jan-Dec 2025,rural+urban,86.1,83.9,73.1,72.0,79.5,77.9
+Karnataka,Jan-Dec 2025,rural+urban,89.5,88.5,78.3,77.6,83.9,83.0
+Kerala,Jan-Dec 2025,rural+urban,96.9,95.0,94.4,92.5,95.6,93.7
+Madhya Pradesh,Jan-Dec 2025,rural+urban,84.8,83.2,69.8,68.7,77.4,76.1
+Maharashtra,Jan-Dec 2025,rural+urban,93.2,92.2,82.4,81.7,88.0,87.0
+Manipur,Jan-Dec 2025,rural+urban,95.9,95.1,88.8,88.4,92.3,91.7
+Meghalaya,Jan-Dec 2025,rural+urban,94.0,90.1,92.1,89.3,93.0,89.7
+Mizoram,Jan-Dec 2025,rural+urban,99.8,98.9,99.8,98.6,99.8,98.8
+Nagaland,Jan-Dec 2025,rural+urban,96.3,94.7,92.6,92.3,94.5,93.6
+Odisha,Jan-Dec 2025,rural+urban,86.4,84.8,75.1,74.3,80.6,79.4
+Punjab,Jan-Dec 2025,rural+urban,86.3,85.5,77.8,77.3,82.2,81.5
+Rajasthan,Jan-Dec 2025,rural+urban,84.5,83.4,63.7,63.4,74.0,73.3
+Sikkim,Jan-Dec 2025,rural+urban,91.3,90.5,85.4,85.7,88.6,88.2
+Tamil Nadu,Jan-Dec 2025,rural+urban,92.0,91.6,82.7,82.6,87.2,87.0
+Telangana,Jan-Dec 2025,rural+urban,81.7,81.0,67.6,67.1,74.6,74.0
+Tripura,Jan-Dec 2025,rural+urban,91.7,91.0,87.2,86.2,89.3,88.5
+Uttarakhand,Jan-Dec 2025,rural+urban,90.6,88.9,78.6,77.4,84.6,83.1
+Uttar Pradesh,Jan-Dec 2025,rural+urban,85.3,83.8,69.3,68.4,77.2,76.0
+West Bengal,Jan-Dec 2025,rural+urban,88.7,87.7,80.7,79.8,84.6,83.7
+Andaman & Nicobar Islands,Jan-Dec 2025,rural+urban,92.3,91.6,82.8,82.2,87.6,87.0
+Chandigarh,Jan-Dec 2025,rural+urban,94.7,93.2,87.0,85.6,91.1,89.7
+Dadra & Nagar Haveli and Daman & Diu,Jan-Dec 2025,rural+urban,91.9,88.7,79.5,78.6,86.8,84.6
+Jammu & Kashmir,Jan-Dec 2025,rural+urban,86.8,84.7,71.6,69.5,79.4,77.3
+Ladakh,Jan-Dec 2025,rural+urban,89.1,87.4,71.7,70.3,80.6,79.0
+Lakshadweep,Jan-Dec 2025,rural+urban,97.3,95.0,91.0,88.9,93.8,91.6
+Puducherry,Jan-Dec 2025,rural+urban,98.1,97.5,91.5,89.2,94.7,93.2
+All India,Jan-Dec 2025,rural+urban,87.5,86.2,74.9,74.0,81.1,80.1

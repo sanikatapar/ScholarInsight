@@ -1,0 +1,194 @@
+const API_BASE = '/api';
+
+// Helper for authorized fetch
+async function apiFetch(endpoint: string, options: RequestInit = {}) {
+  const token = localStorage.getItem('token');
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const headers: Record<string, string> = {
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ detail: 'Network error or invalid server response' }));
+    throw new Error(errorData.detail || `Request failed with status ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export const api = {
+  // Auth
+  login: (credentials: { email: string; password: string }) =>
+    apiFetch('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  getMe: () => apiFetch('/auth/me'),
+
+  // Dashboard
+  getDashboardKPI: (state: string = 'All') =>
+    apiFetch(`/dashboard/kpi?state=${encodeURIComponent(state)}`),
+  getStateComparisons: () => apiFetch('/dashboard/state-comparisons'),
+
+  // Districts & States
+  getDistricts: (params?: { state?: string; cluster?: string; is_anomaly?: boolean; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.state) q.set('state', params.state);
+    if (params?.cluster) q.set('cluster', params.cluster);
+    if (params?.is_anomaly !== undefined) q.set('is_anomaly', String(params.is_anomaly));
+    if (params?.limit) q.set('limit', String(params.limit));
+    return apiFetch(`/districts?${q.toString()}`);
+  },
+  getStates: () => apiFetch('/districts/states'),
+  getDistrictGeoJSON: (metric: string = 'overall_literacy', state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/districts/geojson?metric=${metric}&state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+  getChoroplethData: (metric: string = 'overall_literacy', state: string = 'All') =>
+    apiFetch(`/districts/choropleth-data?metric=${metric}&state=${encodeURIComponent(state)}`),
+  getDistrictDetails: (id: number) => apiFetch(`/districts/${id}`),
+
+  // Statistical Engine
+  getFeatures: (dataset: string = 'historical_2015_16') =>
+    apiFetch(`/statistics/features?dataset=${encodeURIComponent(dataset)}`),
+  getDescriptiveStats: (feature: string, state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/statistics/descriptive?feature=${feature}&state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+  getHistogram: (feature: string, bins: number = 25, state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/statistics/histogram?feature=${feature}&bins=${bins}&state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+  getBoxPlot: (feature: string, groupBy: string = 'state_name', state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/statistics/boxplot?feature=${feature}&group_by=${groupBy}&state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+  getCorrelation: (state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/statistics/correlation?state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+  getScatter: (xFeature: string, yFeature: string, state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/statistics/scatter?x_feature=${encodeURIComponent(xFeature)}&y_feature=${encodeURIComponent(yFeature)}&state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+  runHypothesisTest: (data: any, dataset: string = 'historical_2015_16') =>
+    apiFetch(`/statistics/hypothesis-test?dataset=${encodeURIComponent(dataset)}`, { method: 'POST', body: JSON.stringify(data) }),
+
+  // EDA
+  getEDAProfile: (state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/eda/profile?state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+
+  // ETL
+  previewETL: (dataset: string = 'udise_2025_26', datasetId?: number) => {
+    const q = new URLSearchParams({ dataset });
+    if (datasetId !== undefined) q.set('dataset_id', String(datasetId));
+    return apiFetch(`/etl/preview?${q.toString()}`);
+  },
+  runETL: (config: any) =>
+    apiFetch('/etl/run', { method: 'POST', body: JSON.stringify(config) }),
+  getETLJobs: () => apiFetch('/etl/jobs'),
+  getCleanedEtlUrl: (datasetKey: string = 'udise_2025_26') =>
+    `${API_BASE}/etl/download-cleaned?dataset_key=${encodeURIComponent(datasetKey)}`,
+
+  // Datasets & Admin Dataset Management
+  getDatasets: () => apiFetch('/datasets'),
+  getDataset: (id: number) => apiFetch(`/datasets/${id}`),
+  previewRegisteredDataset: (id: number, limit: number = 20) =>
+    apiFetch(`/datasets/${id}/preview?limit=${limit}`),
+  previewDatasetUpload: (formData: FormData) =>
+    apiFetch('/datasets/preview', { method: 'POST', body: formData }),
+  uploadDataset: (formData: FormData) =>
+    apiFetch('/datasets/upload', { method: 'POST', body: formData }),
+  updateDataset: (id: number, formData: FormData) =>
+    apiFetch(`/datasets/${id}`, { method: 'PUT', body: formData }),
+  deleteDataset: (id: number) =>
+    apiFetch(`/datasets/${id}`, { method: 'DELETE' }),
+
+  // Machine Learning
+  getMLTasks: () => apiFetch('/ml/tasks'),
+  trainMLModel: (config: any) =>
+    apiFetch('/ml/train', { method: 'POST', body: JSON.stringify(config) }),
+  getMLModels: () => apiFetch('/ml/models'),
+  predictML: (modelName: string, inputData: Record<string, number>) =>
+    apiFetch('/ml/predict', { method: 'POST', body: JSON.stringify({ model_name: modelName, input_data: inputData }) }),
+
+  // Clustering & PCA
+  getPCA: (nComponents: number = 3, state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/clustering/pca?n_components=${nComponents}&state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+  getKMeans: (k: number = 4, state: string = 'All', dataset: string = 'historical_2015_16') =>
+    apiFetch(`/clustering/kmeans?k=${k}&state=${encodeURIComponent(state)}&dataset=${encodeURIComponent(dataset)}`),
+
+  // Anomalies
+  getAnomalies: (params?: { severity?: string; status?: string; state?: string; dataset?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.severity) q.set('severity', params.severity);
+    if (params?.status) q.set('status', params.status);
+    if (params?.state) q.set('state', params.state);
+    if (params?.dataset) q.set('dataset', params.dataset);
+    return apiFetch(`/anomalies?${q.toString()}`);
+  },
+  updateAnomalyStatus: (id: number, status: string, notes?: string) =>
+    apiFetch(`/anomalies/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ review_status: status, notes }),
+    }),
+
+  // Scholarships & Eligibility
+  getScholarships: (category: string = 'All', ministry: string = 'All') =>
+    apiFetch(`/scholarships?category=${category}&ministry=${ministry}`),
+  getScholarshipDetails: (id: number) => apiFetch(`/scholarships/${id}`),
+  getEligibilityRules: () => apiFetch('/eligibility/rules'),
+  saveEligibilityRule: (rule: any) =>
+    apiFetch('/eligibility/rules', { method: 'POST', body: JSON.stringify(rule) }),
+  evaluateEligibility: (applicantProfile: any) =>
+    apiFetch('/eligibility/evaluate', { method: 'POST', body: JSON.stringify(applicantProfile) }),
+
+  // Funding Analytics & Policy Simulator
+  getFundingSummary: () => apiFetch('/funding/summary'),
+  simulateFunding: (scenario: any) =>
+    apiFetch('/funding/simulate', { method: 'POST', body: JSON.stringify(scenario) }),
+  compareFundingScenarios: (ids?: string) =>
+    apiFetch(`/funding/compare${ids ? `?ids=${ids}` : ''}`),
+  getFundingScenarios: () => apiFetch('/funding/scenarios'),
+
+  // Audit
+  getAuditLogs: (action?: string, limit: number = 50) =>
+    apiFetch(`/audit/logs?limit=${limit}${action ? `&action=${action}` : ''}`),
+
+  // Users
+  getUsers: () => apiFetch('/users'),
+  createUser: (user: any) =>
+    apiFetch('/users', { method: 'POST', body: JSON.stringify(user) }),
+  updateUser: (id: number, data: any) =>
+    apiFetch(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  toggleUserStatus: (id: number) =>
+    apiFetch(`/users/${id}/toggle-status`, { method: 'PATCH' }),
+
+  // System Monitoring & Platform Settings (Admin Only)
+  getSystemInfo: () => apiFetch('/admin/system-info'),
+  getSystemSettings: () => apiFetch('/admin/settings'),
+  updateSystemSettings: (updates: Record<string, string>) =>
+    apiFetch('/admin/settings', { method: 'PUT', body: JSON.stringify(updates) }),
+
+  // Downloads
+  getExcelReportUrl: () => `${API_BASE}/reports/excel`,
+  getPdfReportUrl: () => `${API_BASE}/reports/pdf`,
+  getCsvDataUrl: () => `${API_BASE}/reports/csv`,
+
+  // Modern Official Datasets (UDISE+ 2023-26, AISHE 2023-24, PLFS 2025, NCP Pop 2011-2036)
+  getModernOverview: () => apiFetch('/modern/overview'),
+  getModernSchoolEducation: (params?: { state?: string; year?: string; search?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.state) q.set('state', params.state);
+    if (params?.year) q.set('year', params.year);
+    if (params?.search) q.set('search', params.search);
+    if (params?.limit) q.set('limit', String(params.limit));
+    return apiFetch(`/modern/school-education?${q.toString()}`);
+  },
+  getModernHigherEducation: (state: string = 'All') =>
+    apiFetch(`/modern/higher-education?state=${encodeURIComponent(state)}`),
+  getModernEducationEmployment: (params?: { state?: string; sector?: string; gender?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.state) q.set('state', params.state);
+    if (params?.sector) q.set('sector', params.sector);
+    if (params?.gender) q.set('gender', params.gender);
+    return apiFetch(`/modern/education-employment?${q.toString()}`);
+  },
+  getHistoricalComparison: () => apiFetch('/modern/historical-comparison'),
+  getDataSources: () => apiFetch('/modern/data-sources'),
+};

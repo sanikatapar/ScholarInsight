@@ -1,0 +1,1341 @@
+{
+  "udise_states_2023_2026": {
+    "file_path": "data/processed/udise/udise_states_2023_2026.csv",
+    "row_count": 111,
+    "column_count": 62,
+    "columns": [
+      {
+        "name": "year",
+        "dtype": "str",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "udise_state_code",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "state_name",
+        "dtype": "str",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "is_all_india",
+        "dtype": "bool",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "total_schools",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "schools_govt",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "schools_govt_aided",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "schools_pvt_unaided",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "schools_rural",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "schools_urban",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "total_students",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "students_boys",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "students_girls",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "girls_enrolment_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_foundational",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_preparatory",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_middle",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_secondary",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_sc",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_st",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_obc",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_minority",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_govt",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_govt_aided",
+        "dtype": "float64",
+        "non_null_count": 98,
+        "null_count": 13
+      },
+      {
+        "name": "enrolment_pvt_unaided",
+        "dtype": "float64",
+        "non_null_count": 108,
+        "null_count": 3
+      },
+      {
+        "name": "total_teachers",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "teachers_male",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "teachers_female",
+        "dtype": "int64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "female_teacher_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "overall_ptr",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_foundational",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_preparatory",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_middle",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_secondary",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ger_foundational",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ger_preparatory",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ger_middle",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ger_higher_secondary",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "gpi_primary",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "gpi_upper_primary",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "gpi_secondary",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "electricity_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "electricity_func_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "drinking_water_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "girls_toilet_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "boys_toilet_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "handwash_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "computer_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "internet_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "smart_classroom_func_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "library_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "ramp_handrail_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "infrastructure_composite_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "digital_readiness_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "dropout_preparatory_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "dropout_middle_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "dropout_secondary_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "transition_foundational_to_prep_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "transition_prep_to_middle_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "transition_middle_to_sec_pct",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "pgi_score",
+        "dtype": "float64",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "pgi_grade",
+        "dtype": "str",
+        "non_null_count": 111,
+        "null_count": 0
+      }
+    ]
+  },
+  "udise_districts_2025_26": {
+    "file_path": "data/processed/udise/udise_districts_2025_26.csv",
+    "row_count": 784,
+    "column_count": 52,
+    "columns": [
+      {
+        "name": "year",
+        "dtype": "str",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "udise_state_code",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "state_name",
+        "dtype": "str",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "udise_district_code",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "district_name",
+        "dtype": "str",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "total_schools",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "schools_govt",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "schools_pvt_unaided",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "govt_school_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "total_students",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_foundational",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_preparatory",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_middle",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_secondary",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_sc",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_st",
+        "dtype": "float64",
+        "non_null_count": 779,
+        "null_count": 5
+      },
+      {
+        "name": "enrolment_obc",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_minority",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "sc_enrolment_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "st_enrolment_pct",
+        "dtype": "float64",
+        "non_null_count": 779,
+        "null_count": 5
+      },
+      {
+        "name": "govt_enrolment_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "pvt_enrolment_pct",
+        "dtype": "float64",
+        "non_null_count": 783,
+        "null_count": 1
+      },
+      {
+        "name": "total_teachers",
+        "dtype": "int64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "overall_ptr",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_foundational",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_preparatory",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_middle",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_secondary",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "electricity_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "electricity_func_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "drinking_water_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "girls_toilet_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "girls_toilet_func_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "boys_toilet_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "handwash_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "computer_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "computer_func_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "internet_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "smart_classroom_func_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "library_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "playground_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "ramp_handrail_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "infrastructure_composite_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "digital_readiness_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "dropout_preparatory_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "dropout_middle_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "dropout_secondary_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "transition_foundational_to_prep_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "transition_prep_to_middle_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "transition_middle_to_sec_pct",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "pgi_score",
+        "dtype": "float64",
+        "non_null_count": 784,
+        "null_count": 0
+      },
+      {
+        "name": "pgi_grade",
+        "dtype": "str",
+        "non_null_count": 784,
+        "null_count": 0
+      }
+    ]
+  },
+  "aishe_states_2023_24": {
+    "file_path": "data/processed/aishe/aishe_states_2023_24.csv",
+    "row_count": 37,
+    "column_count": 34,
+    "columns": [
+      {
+        "name": "state_name",
+        "dtype": "str",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "reference_year",
+        "dtype": "str",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "universities_registered",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "universities_responded",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "colleges_registered",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "colleges_responded",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "colleges_per_lakh_pop_18_23",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "avg_enrolment_per_college",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "standalone_registered",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "standalone_responded",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "total_institutions_registered",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_male",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_female",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_total",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_phd",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_pg",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_ug",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_diploma",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_sc",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_st",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "enrolment_obc",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "ger_male",
+        "dtype": "float64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "ger_female",
+        "dtype": "float64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "ger_total",
+        "dtype": "float64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "ger_sc",
+        "dtype": "float64",
+        "non_null_count": 33,
+        "null_count": 4
+      },
+      {
+        "name": "ger_st",
+        "dtype": "float64",
+        "non_null_count": 32,
+        "null_count": 5
+      },
+      {
+        "name": "gpi_all",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 1
+      },
+      {
+        "name": "gpi_sc",
+        "dtype": "float64",
+        "non_null_count": 31,
+        "null_count": 6
+      },
+      {
+        "name": "gpi_st",
+        "dtype": "float64",
+        "non_null_count": 31,
+        "null_count": 6
+      },
+      {
+        "name": "teachers_male",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "teachers_female",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "teachers_total",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_all_institutions",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "ptr_regular_mode",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      }
+    ]
+  },
+  "plfs_literacy_2025": {
+    "file_path": "data/processed/plfs/plfs_literacy_2025.csv",
+    "row_count": 111,
+    "column_count": 9,
+    "columns": [
+      {
+        "name": "state_name",
+        "dtype": "str",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "survey_period",
+        "dtype": "str",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "sector",
+        "dtype": "str",
+        "non_null_count": 111,
+        "null_count": 0
+      },
+      {
+        "name": "male_literacy_7plus",
+        "dtype": "float64",
+        "non_null_count": 110,
+        "null_count": 1
+      },
+      {
+        "name": "male_literacy_5plus",
+        "dtype": "float64",
+        "non_null_count": 110,
+        "null_count": 1
+      },
+      {
+        "name": "female_literacy_7plus",
+        "dtype": "float64",
+        "non_null_count": 110,
+        "null_count": 1
+      },
+      {
+        "name": "female_literacy_5plus",
+        "dtype": "float64",
+        "non_null_count": 110,
+        "null_count": 1
+      },
+      {
+        "name": "person_literacy_7plus",
+        "dtype": "float64",
+        "non_null_count": 110,
+        "null_count": 1
+      },
+      {
+        "name": "person_literacy_5plus",
+        "dtype": "float64",
+        "non_null_count": 110,
+        "null_count": 1
+      }
+    ]
+  },
+  "plfs_education_employment_2025": {
+    "file_path": "data/processed/plfs/plfs_education_employment_2025.csv",
+    "row_count": 3330,
+    "column_count": 8,
+    "columns": [
+      {
+        "name": "state_name",
+        "dtype": "str",
+        "non_null_count": 3330,
+        "null_count": 0
+      },
+      {
+        "name": "survey_period",
+        "dtype": "str",
+        "non_null_count": 3330,
+        "null_count": 0
+      },
+      {
+        "name": "sector",
+        "dtype": "str",
+        "non_null_count": 3330,
+        "null_count": 0
+      },
+      {
+        "name": "gender",
+        "dtype": "str",
+        "non_null_count": 3330,
+        "null_count": 0
+      },
+      {
+        "name": "education_level",
+        "dtype": "str",
+        "non_null_count": 3330,
+        "null_count": 0
+      },
+      {
+        "name": "lfpr",
+        "dtype": "float64",
+        "non_null_count": 3300,
+        "null_count": 30
+      },
+      {
+        "name": "wpr",
+        "dtype": "float64",
+        "non_null_count": 3300,
+        "null_count": 30
+      },
+      {
+        "name": "ur",
+        "dtype": "float64",
+        "non_null_count": 3300,
+        "null_count": 30
+      }
+    ]
+  },
+  "population_projections_2011_2036": {
+    "file_path": "data/processed/integrated/population_projections_2011_2036.csv",
+    "row_count": 37,
+    "column_count": 9,
+    "columns": [
+      {
+        "name": "state_name",
+        "dtype": "str",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2011_census",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2016_proj",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2021_proj",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2026_proj",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2026_male_proj",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2026_female_proj",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2031_proj",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2036_proj",
+        "dtype": "int64",
+        "non_null_count": 37,
+        "null_count": 0
+      }
+    ]
+  },
+  "historical_comparison_state": {
+    "file_path": "data/processed/integrated/historical_comparison_state.csv",
+    "row_count": 36,
+    "column_count": 41,
+    "columns": [
+      {
+        "name": "state_name",
+        "dtype": "str",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "districts_2025_26",
+        "dtype": "int64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_schools",
+        "dtype": "int64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_students",
+        "dtype": "int64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_teachers",
+        "dtype": "int64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_ptr",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_electricity_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_water_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_girls_toilet_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_computer_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_internet_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_smart_class_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_infra_composite_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_dropout_sec_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "udise_2025_26_ger_hsec_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "districts_2015_16",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "census_2011_literacy_pct",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "udise_2015_16_elem_schools",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "udise_2015_16_elem_enrolment",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "udise_2015_16_elem_teachers",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "udise_2015_16_electricity_pct",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "udise_2015_16_girls_toilet_pct",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "udise_2015_16_computer_pct",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "plfs_2025_literacy_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "plfs_2025_male_literacy_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "plfs_2025_female_literacy_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2011_census",
+        "dtype": "int64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "pop_2026_proj",
+        "dtype": "int64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "aishe_2023_24_heis",
+        "dtype": "int64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "aishe_2023_24_enrolment",
+        "dtype": "int64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "aishe_2023_24_ger_pct",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "aishe_2023_24_gpi",
+        "dtype": "float64",
+        "non_null_count": 35,
+        "null_count": 1
+      },
+      {
+        "name": "plfs_2025_lfpr_all_levels",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "plfs_2025_lfpr_graduate",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "plfs_2025_ur_all_levels",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "plfs_2025_ur_graduate",
+        "dtype": "float64",
+        "non_null_count": 36,
+        "null_count": 0
+      },
+      {
+        "name": "literacy_change_pp_2011_to_2025",
+        "dtype": "float64",
+        "non_null_count": 33,
+        "null_count": 3
+      },
+      {
+        "name": "electricity_change_pp_2015_to_2025",
+        "dtype": "float64",
+        "non_null_count": 33,
+        "null_count": 3
+      },
+      {
+        "name": "computer_change_pp_2015_to_2025",
+        "dtype": "float64",
+        "non_null_count": 33,
+        "null_count": 3
+      },
+      {
+        "name": "girls_toilet_change_pp_2015_to_2025",
+        "dtype": "float64",
+        "non_null_count": 33,
+        "null_count": 3
+      },
+      {
+        "name": "comparability_note",
+        "dtype": "str",
+        "non_null_count": 36,
+        "null_count": 0
+      }
+    ]
+  }
+}

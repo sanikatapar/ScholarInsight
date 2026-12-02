@@ -1,0 +1,23 @@
+# Node
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.pytest_cache/
+.pytest_cache/
+.env
+
+# Runtime artifacts & temp uploads
+*.db-journal
+data/uploads/*
+data/reports/*
+
+# OS
+Thumbs.db
+.DS_Store
