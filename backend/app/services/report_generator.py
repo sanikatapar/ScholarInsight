@@ -14,9 +14,12 @@ from reportlab.lib.pagesizes import letter, A4
 from reportlab.lib import colors
 from reportlab.lib.units import inch
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether, HRFlowable
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether, HRFlowable, Image
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 from backend.app.core.config import settings
 from backend.app.models.db_models import (
@@ -86,6 +89,8 @@ class ReportGenerator:
         ).first()
         schemes = db.query(ScholarshipScheme).all()
         anomalies = anomaly_q.all()
+        central_schemes_cnt = sum(1 for s in schemes if (s.scheme_scope or "Central") == "Central")
+        state_schemes_cnt = sum(1 for s in schemes if s.scheme_scope == "State")
 
         total_pop = sum(d.population for d in districts if d.population is not None)
         lit_vals = [d.overall_literacy for d in districts if d.overall_literacy is not None and d.overall_literacy > 0]
@@ -102,7 +107,7 @@ class ReportGenerator:
             ["PLFS 2025 Literacy (Age 7+)", f"{plfs_ind.person_literacy_7plus}%" if plfs_ind else "N/A", f"Male {plfs_ind.male_literacy_7plus}% | Female {plfs_ind.female_literacy_7plus}%" if plfs_ind else ""],
             ["PLFS 2025 Graduate Unemployment", f"{plfs_grad.ur}%" if plfs_grad else "N/A", f"Graduate LFPR {plfs_grad.lfpr}% (Jan-Dec 2025)" if plfs_grad else ""],
             ["Historical Districts Baseline", len(districts), f"U-DISE 2015-16 & Census 2011 (Mean Lit {avg_lit:.2f}%)"],
-            ["Active Scholarship Schemes", len(schemes), f"Budget INR {total_budget/1e7:,.2f} Cr | Est. Demand INR {total_demand/1e7:,.2f} Cr"],
+            ["Active Scholarship Schemes", len(schemes), f"{central_schemes_cnt} Central, {state_schemes_cnt} State/UT | Ref Budget INR {total_budget/1e7:,.2f} Cr | Est. Demand INR {total_demand/1e7:,.2f} Cr"],
             ["Statistical Verification Flags", len(anomalies), "Isolation Forest Audit Verification Queue"]
         ]
 
@@ -146,8 +151,8 @@ class ReportGenerator:
         # Tab 3: Scholarship Schemes
         ws3 = wb.create_sheet(title="Scholarship Directory")
         scheme_headers = [
-            "Scheme Code", "Scheme Name", "Ministry", "Category", "Level",
-            "Income Cap (INR)", "Min Academic %", "Grant (INR/Yr)", "Budget (Cr)", "Target Beneficiaries"
+            "Scheme Code", "Scheme Name", "Scope", "Eligible States / UT", "Ministry / Dept", "Category", "Level",
+            "Income Cap (INR)", "Min Academic %", "Grant (INR/Yr)", "Budget Ref (Cr)", "Target Beneficiaries"
         ]
         ws3.append(scheme_headers)
         for col_idx in range(1, len(scheme_headers) + 1):
@@ -157,10 +162,18 @@ class ReportGenerator:
 
         for s in schemes:
             ws3.append([
-                s.code, s.name, s.ministry, s.beneficiary_category, s.level,
-                s.annual_income_ceiling_inr, s.min_academic_percentage,
-                s.grant_amount_annual_inr, round(s.budget_allocated_inr / 1e7, 2),
-                s.total_beneficiaries_target
+                s.code,
+                s.name,
+                s.scheme_scope or "Central",
+                s.eligible_states or "All India",
+                s.ministry,
+                s.beneficiary_category,
+                s.level,
+                s.annual_income_ceiling_inr if (s.has_income_cap and (s.annual_income_ceiling_inr or 0) > 0) else "No Income Cap",
+                s.min_academic_percentage if (s.min_academic_percentage or 0) > 0 else "Qualifying Pass",
+                s.grant_amount_annual_inr if (s.grant_amount_annual_inr or 0) > 0 else "Variable / Waiver",
+                round((s.budget_allocated_inr or 0) / 1e7, 2),
+                s.total_beneficiaries_target or 0
             ])
 
         # Tab 4: UDISE+ 2025-26 Modern Districts (784)
@@ -346,7 +359,7 @@ class ReportGenerator:
             [Paragraph("AISHE 2023-24 Higher Education", table_cell_style), Paragraph(f"GER {aishe_ind.ger_total}% | GPI {aishe_ind.gpi_all}" if aishe_ind else "N/A", table_cell_style), Paragraph(f"{aishe_ind.total_institutions_registered:,} HEIs, {aishe_ind.enrolment_total:,} students" if aishe_ind else "AISHE 2023-24", table_cell_style)],
             [Paragraph("PLFS 2025 Literacy Rate (7+)", table_cell_style), Paragraph(f"{plfs_ind.person_literacy_7plus}%" if plfs_ind else "N/A", table_cell_style), Paragraph(f"Male {plfs_ind.male_literacy_7plus}% | Female {plfs_ind.female_literacy_7plus}% (Jan-Dec 2025)" if plfs_ind else "MoSPI PLFS 2025", table_cell_style)],
             [Paragraph("Historical Baseline Districts", table_cell_style), Paragraph(str(len(districts)), table_cell_style), Paragraph(f"U-DISE 2015-16 & Census 2011 (Mean Lit {avg_lit:.2f}%)", table_cell_style)],
-            [Paragraph("Documented Central Schemes", table_cell_style), Paragraph(f"{len(schemes)} (INR {total_budget_cr:,.0f} Cr)", table_cell_style), Paragraph("National Scholarship Portal (NSP) Guidelines", table_cell_style)],
+            [Paragraph("Active Scholarship Schemes", table_cell_style), Paragraph(f"{len(schemes)} Total ({sum(1 for s in schemes if (s.scheme_scope or 'Central') == 'Central')} Central, {sum(1 for s in schemes if s.scheme_scope == 'State')} State/UT)", table_cell_style), Paragraph(f"8 NSP Baseline Budgets (INR {total_budget_cr:,.0f} Cr) + MyScheme Catalog", table_cell_style)],
             [Paragraph("Modelled Demand Potential", table_cell_style), Paragraph(f"INR {total_demand_cr:,.2f} Cr", table_cell_style), Paragraph("Demographic Proxy Estimate (Modelled)", table_cell_style)],
             [Paragraph("Statistical Outlier Districts", table_cell_style), Paragraph(str(len(anomalies)), table_cell_style), Paragraph("Isolation Forest Outlier Detection", table_cell_style)]
         ]
@@ -451,7 +464,46 @@ class ReportGenerator:
             f"with overall literacy (statistical association only, not causal proof)."
         )
         elements.append(Paragraph(ml_summary, body_style))
-        elements.append(Spacer(1, 8))
+        elements.append(Spacer(1, 10))
+
+        # Embedded High-Resolution Chart inside PDF (UDISE+ 2025-26 Infrastructure vs Dropout)
+        try:
+            u26_rows = (
+                db.query(UdiseDistrict2025).filter(UdiseDistrict2025.state_name == scope_state).all()
+                if scope_state
+                else db.query(UdiseDistrict2025).all()
+            )
+            if u26_rows:
+                df_u = pd.DataFrame([
+                    {
+                        "label": u.district_name if scope_state else u.state_name,
+                        "infra": u.infrastructure_composite_pct,
+                        "comp": u.computer_pct,
+                        "drop": u.dropout_secondary_pct,
+                    }
+                    for u in u26_rows
+                ])
+                grouped = df_u.groupby("label", as_index=False)[["infra", "comp", "drop"]].mean().dropna()
+                if not grouped.empty:
+                    top_plot = grouped.sort_values("drop", ascending=False).head(10)
+                    fig, ax = plt.subplots(figsize=(6.8, 2.5), dpi=160)
+                    y_pos = range(len(top_plot))
+                    ax.barh(y_pos, top_plot["drop"], color="#1E3A5F", height=0.6)
+                    ax.set_yticks(list(y_pos))
+                    ax.set_yticklabels(top_plot["label"].tolist(), fontsize=7.5)
+                    ax.invert_yaxis()
+                    ax.set_xlabel("Secondary Dropout Rate (%)", fontsize=8)
+                    ax.set_title(f"Top 10 Highest Secondary Dropout Areas — {scope_label} (UDISE+ 2025-26)", fontsize=9, fontweight="bold")
+                    ax.grid(axis="x", linestyle="--", alpha=0.4)
+                    plt.tight_layout()
+                    chart_buf = io.BytesIO()
+                    fig.savefig(chart_buf, format="png", dpi=160)
+                    plt.close(fig)
+                    chart_buf.seek(0)
+                    elements.append(Image(chart_buf, width=6.7 * inch, height=2.45 * inch))
+                    elements.append(Spacer(1, 10))
+        except Exception:
+            pass
 
         # Audit & Limitations Notice
         elements.append(Paragraph("4. Methodological Scope, Limitations & Audit Notice", h2_style))

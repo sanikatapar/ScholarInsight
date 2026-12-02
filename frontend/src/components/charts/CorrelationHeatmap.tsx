@@ -1,6 +1,7 @@
 import React from 'react';
 import Plot from 'react-plotly.js';
 import { ChartCard } from '@/components/ui/ChartCard';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { getFeatureLabel } from '@/utils/featureLabels';
 
 interface CorrelationHeatmapProps {
@@ -106,7 +107,7 @@ export const CorrelationHeatmap: React.FC<CorrelationHeatmapProps> = ({ data, lo
           }}
           useResizeHandler={true}
           style={{ width: '100%', height: '100%' }}
-          config={{ displayModeBar: false, responsive: true }}
+          config={PLOT_EXPORT_CONFIG}
         />
       </div>
     </ChartCard>

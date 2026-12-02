@@ -10,7 +10,7 @@ from backend.app.core.database import get_db
 from backend.app.models.db_models import (
     UdiseStateStat, UdiseDistrict2025, AisheStateStat,
     PlfsLiteracy2025, PlfsEducationEmployment2025,
-    PopulationProjection2026, DatasetRegistry, District
+    PopulationProjection2026, DatasetRegistry, District, ScholarshipScheme
 )
 
 router = APIRouter(prefix="/modern", tags=["Modern Government Datasets Analytics"])
@@ -21,16 +21,21 @@ def _model_to_dict(obj):
 
 
 @router.get("/overview")
-def get_modern_overview(db: Session = Depends(get_db)):
-    """Unified verified national & state overview across UDISE+ 2025-26, AISHE 2023-24, PLFS 2025, and NCP 2026."""
+def get_modern_overview(
+    year: str = Query("2025-26"),
+    db: Session = Depends(get_db),
+):
+    """Unified verified national & state overview across UDISE+ (2023-24 to 2025-26), AISHE 2023-24, PLFS 2025, and NCP 2026."""
+    allowed_years = {"2023-24", "2024-25", "2025-26"}
+    selected_year = year if year in allowed_years else "2025-26"
     udise_ind = (
         db.query(UdiseStateStat)
-        .filter(UdiseStateStat.year == "2025-26", UdiseStateStat.is_all_india == True)
+        .filter(UdiseStateStat.year == selected_year, UdiseStateStat.is_all_india == True)
         .first()
     )
     udise_states = (
         db.query(UdiseStateStat)
-        .filter(UdiseStateStat.year == "2025-26", UdiseStateStat.is_all_india == False)
+        .filter(UdiseStateStat.year == selected_year, UdiseStateStat.is_all_india == False)
         .all()
     )
     udise_districts_count = db.query(UdiseDistrict2025).count()
@@ -91,7 +96,15 @@ def get_modern_overview(db: Session = Depends(get_db)):
         state_summary.append({
             "state_name": u.state_name,
             "total_schools": u.total_schools,
+            "schools_govt": u.schools_govt,
+            "schools_govt_aided": u.schools_govt_aided,
+            "schools_pvt_unaided": u.schools_pvt_unaided,
+            "schools_rural": u.schools_rural,
+            "schools_urban": u.schools_urban,
             "total_students": u.total_students,
+            "enrolment_govt": u.enrolment_govt,
+            "enrolment_govt_aided": u.enrolment_govt_aided,
+            "enrolment_pvt_unaided": u.enrolment_pvt_unaided,
             "total_teachers": u.total_teachers,
             "overall_ptr": u.overall_ptr,
             "electricity_pct": u.electricity_pct,
@@ -102,6 +115,8 @@ def get_modern_overview(db: Session = Depends(get_db)):
             "smart_classroom_func_pct": u.smart_classroom_func_pct,
             "infrastructure_composite_pct": u.infrastructure_composite_pct,
             "digital_readiness_pct": u.digital_readiness_pct,
+            "dropout_preparatory_pct": u.dropout_preparatory_pct,
+            "dropout_middle_pct": u.dropout_middle_pct,
             "dropout_secondary_pct": u.dropout_secondary_pct,
             "plfs_literacy_7plus": lit_r.person_literacy_7plus if lit_r else None,
             "plfs_male_literacy_7plus": lit_r.male_literacy_7plus if lit_r else None,
@@ -129,11 +144,23 @@ def get_modern_overview(db: Session = Depends(get_db)):
 
     return {
         "school_education_2025_26": {
-            "reference_year": "2025-26",
+            "reference_year": selected_year,
             "total_districts": udise_districts_count,
             "total_schools": udise_ind.total_schools if udise_ind else 0,
+            "schools_govt": udise_ind.schools_govt if udise_ind else 0,
+            "schools_govt_aided": udise_ind.schools_govt_aided if udise_ind else 0,
+            "schools_pvt_unaided": udise_ind.schools_pvt_unaided if udise_ind else 0,
+            "schools_rural": udise_ind.schools_rural if udise_ind else 0,
+            "schools_urban": udise_ind.schools_urban if udise_ind else 0,
             "total_students": udise_ind.total_students if udise_ind else 0,
+            "students_boys": udise_ind.students_boys if udise_ind else 0,
+            "students_girls": udise_ind.students_girls if udise_ind else 0,
+            "enrolment_govt": udise_ind.enrolment_govt if udise_ind else 0,
+            "enrolment_govt_aided": udise_ind.enrolment_govt_aided if udise_ind else 0,
+            "enrolment_pvt_unaided": udise_ind.enrolment_pvt_unaided if udise_ind else 0,
             "total_teachers": udise_ind.total_teachers if udise_ind else 0,
+            "teachers_male": udise_ind.teachers_male if udise_ind else 0,
+            "teachers_female": udise_ind.teachers_female if udise_ind else 0,
             "girls_enrolment_pct": udise_ind.girls_enrolment_pct if udise_ind else None,
             "overall_ptr": udise_ind.overall_ptr if udise_ind else None,
             "electricity_pct": udise_ind.electricity_pct if udise_ind else None,
@@ -142,6 +169,8 @@ def get_modern_overview(db: Session = Depends(get_db)):
             "computer_pct": udise_ind.computer_pct if udise_ind else None,
             "internet_pct": udise_ind.internet_pct if udise_ind else None,
             "smart_classroom_func_pct": udise_ind.smart_classroom_func_pct if udise_ind else None,
+            "dropout_preparatory_pct": udise_ind.dropout_preparatory_pct if udise_ind else None,
+            "dropout_middle_pct": udise_ind.dropout_middle_pct if udise_ind else None,
             "dropout_secondary_pct": udise_ind.dropout_secondary_pct if udise_ind else None,
             "transition_middle_to_sec_pct": udise_ind.transition_middle_to_sec_pct if udise_ind else None,
         },
@@ -405,6 +434,7 @@ def get_data_sources(db: Session = Depends(get_db)):
             "plfs_education_employment_2025": db.query(PlfsEducationEmployment2025).count(),
             "population_projections": db.query(PopulationProjection2026).count(),
             "historical_districts_2015_16": db.query(District).count(),
+            "scholarship_schemes": db.query(ScholarshipScheme).count(),
         },
         "db_registry": db_registry,
     }

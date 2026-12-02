@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Award, CheckCircle2, Sliders } from 'lucide-react';
+import { Award, CheckCircle2, Sliders, Activity } from 'lucide-react';
 import { ScholarshipDirectory } from './ScholarshipDirectory';
 import { EligibilityRules } from './EligibilityRules';
 import { FundingAnalytics } from './FundingAnalytics';
+import { ScholarshipMonitoring } from './ScholarshipMonitoring';
 
-type ScholarshipTab = 'schemes' | 'eligibility' | 'simulation';
+type ScholarshipTab = 'schemes' | 'eligibility' | 'monitoring' | 'simulation';
 
 const TABS: { key: ScholarshipTab; label: string; icon: React.FC<{ className?: string }> }[] = [
   { key: 'schemes', label: 'Scheme Exploration', icon: Award },
   { key: 'eligibility', label: 'Eligibility Checking', icon: CheckCircle2 },
+  { key: 'monitoring', label: 'Monitoring & Coverage', icon: Activity },
   { key: 'simulation', label: 'Funding Simulation', icon: Sliders },
 ];
 
@@ -48,7 +50,11 @@ export const ScholarshipAnalysis: React.FC = () => {
               : 'bg-teal-50 text-teal-800 border-teal-200'
           }`}
         >
-          {activeTab === 'simulation' ? 'Simulated Policy Model (Census 2011 / U-DISE Baseline)' : 'Official NSP Scheme Rules'}
+          {activeTab === 'simulation'
+            ? 'Simulated Policy Model (Census 2011 / U-DISE Baseline)'
+            : activeTab === 'monitoring'
+            ? 'Observed Education + NSP Reference Coverage'
+            : 'Official NSP Scheme Rules'}
         </span>
       </div>
 
@@ -75,6 +81,7 @@ export const ScholarshipAnalysis: React.FC = () => {
 
       {activeTab === 'schemes' && <ScholarshipDirectory />}
       {activeTab === 'eligibility' && <EligibilityRules />}
+      {activeTab === 'monitoring' && <ScholarshipMonitoring />}
       {activeTab === 'simulation' && <FundingAnalytics />}
     </div>
   );

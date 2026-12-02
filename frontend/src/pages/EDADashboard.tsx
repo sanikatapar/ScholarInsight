@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import Plot from 'react-plotly.js';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { api } from '@/services/api';
 import { HistogramChart } from '@/components/charts/HistogramChart';
 import { BoxPlotChart } from '@/components/charts/BoxPlotChart';
@@ -174,7 +175,7 @@ export const EDADashboard: React.FC<EDADashboardProps> = ({ dataset = 'udise_202
             }}
             useResizeHandler
             style={{ width: '100%', height: '245px' }}
-            config={{ displayModeBar: false, responsive: true }}
+            config={PLOT_EXPORT_CONFIG}
           />
         </ChartCard>
       )}

@@ -41,6 +41,12 @@ def simulate_scenario(
             coverage_rate_pct=req.coverage_rate_pct,
             total_budget_allocated_inr=req.total_budget_allocated_inr,
             avg_grant_inr=req.avg_grant_inr,
+            target_state=req.target_state,
+            target_district=req.target_district,
+            infra_share_pct=req.infra_share_pct,
+            digital_share_pct=req.digital_share_pct,
+            teacher_share_pct=req.teacher_share_pct,
+            scholarship_share_pct=req.scholarship_share_pct,
             user_email=current_user.email,
         )
     except ValueError as e:

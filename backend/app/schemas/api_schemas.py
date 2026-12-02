@@ -155,6 +155,15 @@ class ScholarshipSchemeResponse(BaseModel):
     verification_date: Optional[str] = "Academic Year 2024-25"
     verification_status: Optional[str] = "Verified"
     academic_year: Optional[str] = "2024-25"
+    application_deadline: Optional[str] = "Annual NSP Cycle (Verify live date on portal)"
+    course_focus: Optional[str] = "Regular / Recognized Courses"
+    scheme_scope: Optional[str] = "Central"
+    eligible_states: Optional[str] = "All India"
+    has_income_cap: Optional[bool] = True
+    benefit_summary: Optional[str] = None
+    eligibility_summary: Optional[str] = None
+    documents_required_text: Optional[str] = None
+    is_budget_baseline: Optional[bool] = True
 
     class Config:
         from_attributes = True
@@ -167,6 +176,8 @@ class EligibilityCheckRequest(BaseModel):
     gender: str    # Male, Female, Other
     education_level: str  # Pre-Matric, Post-Matric, Undergraduate, Postgraduate, Professional/Technical
     domicile_state: Optional[str] = None
+    course_type: Optional[str] = "Any / Regular"
+    institution_type: Optional[str] = "Government / Recognized"
     is_differently_abled: Optional[bool] = False
 
 class EligibilityResult(BaseModel):
@@ -174,13 +185,19 @@ class EligibilityResult(BaseModel):
     scheme_name: str
     scheme_code: str
     ministry: str
+    scheme_scope: Optional[str] = "Central"
+    eligible_states: Optional[str] = "All India"
+    has_income_cap: Optional[bool] = True
     education_level: Optional[str] = None
+    course_focus: Optional[str] = None
+    application_deadline: Optional[str] = None
     academic_year: Optional[str] = "2024-25"
     source_type: Optional[str] = None
     source_url: Optional[str] = None
     website_url: Optional[str] = None
     authority_disclaimer: Optional[str] = None
     grant_amount_annual_inr: float
+    benefit_summary: Optional[str] = None
     status: str  # Fully Eligible, Missing Profile Info, Partially Eligible, Disqualified
     match_score: int
     reasons: List[str]
@@ -325,9 +342,17 @@ class FundingSimulationRequest(BaseModel):
     coverage_rate_pct: float
     total_budget_allocated_inr: float
     avg_grant_inr: float = 22500.0
+    target_state: Optional[str] = "All"
+    target_district: Optional[str] = "All"
+    infra_share_pct: float = 25.0
+    digital_share_pct: float = 20.0
+    teacher_share_pct: float = 15.0
+    scholarship_share_pct: float = 40.0
 
 class FundingSimulationResponse(BaseModel):
     scenario_name: str
+    target_state: Optional[str] = "All"
+    target_district: Optional[str] = "All"
     total_budget_allocated_inr: float
     estimated_beneficiaries: int
     estimated_disbursement_inr: float
@@ -335,6 +360,8 @@ class FundingSimulationResponse(BaseModel):
     is_deficit: bool
     state_breakdown: List[Dict[str, Any]]
     demographic_breakdown: Dict[str, float]
+    sector_allocation: Optional[Dict[str, Any]] = None
+    baseline_comparison: Optional[Dict[str, Any]] = None
 
 # --- Audit & System Schemas ---
 class AuditLogResponse(BaseModel):

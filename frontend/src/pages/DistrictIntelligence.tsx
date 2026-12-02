@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import Plot from 'react-plotly.js';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { api } from '@/services/api';
 import { Search, Filter, Eye, ArrowUpDown, GitCompare } from 'lucide-react';
 import { ChartCard } from '@/components/ui/ChartCard';
@@ -168,7 +169,7 @@ export const DistrictIntelligence: React.FC = () => {
             }}
             useResizeHandler={true}
             style={{ width: '100%', height: '100%' }}
-            config={{ displayModeBar: false, responsive: true }}
+            config={PLOT_EXPORT_CONFIG}
           />
         </ChartCard>
       )}

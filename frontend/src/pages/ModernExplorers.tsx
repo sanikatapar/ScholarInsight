@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Plot from 'react-plotly.js';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/services/api';
 import { Search, ArrowUpDown } from 'lucide-react';
@@ -172,7 +173,7 @@ export const SchoolEducationView: React.FC = () => {
             }}
             useResizeHandler
             style={{ width: '100%', height: '245px' }}
-            config={{ displayModeBar: false, responsive: true }}
+            config={PLOT_EXPORT_CONFIG}
           />
         )}
       </ChartCard>
@@ -355,7 +356,7 @@ export const HigherEducationView: React.FC = () => {
             }}
             useResizeHandler
             style={{ width: '100%', height: '250px' }}
-            config={{ displayModeBar: false, responsive: true }}
+            config={PLOT_EXPORT_CONFIG}
           />
         )}
       </ChartCard>
@@ -478,7 +479,7 @@ export const EducationEmploymentView: React.FC = () => {
               }}
               useResizeHandler
               style={{ width: '100%', height: '250px' }}
-              config={{ displayModeBar: false, responsive: true }}
+              config={PLOT_EXPORT_CONFIG}
             />
           )}
         </ChartCard>
@@ -508,7 +509,7 @@ export const EducationEmploymentView: React.FC = () => {
               }}
               useResizeHandler
               style={{ width: '100%', height: '250px' }}
-              config={{ displayModeBar: false, responsive: true }}
+              config={PLOT_EXPORT_CONFIG}
             />
           )}
         </ChartCard>
@@ -607,7 +608,7 @@ export const HistoricalComparisonView: React.FC = () => {
             }}
             useResizeHandler
             style={{ width: '100%', height: '250px' }}
-            config={{ displayModeBar: false, responsive: true }}
+            config={PLOT_EXPORT_CONFIG}
           />
         )}
       </ChartCard>

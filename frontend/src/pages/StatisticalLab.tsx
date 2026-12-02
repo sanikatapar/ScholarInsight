@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import Plot from 'react-plotly.js';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { api } from '@/services/api';
 import { Play, AlertCircle, Info } from 'lucide-react';
 import { ChartCard } from '@/components/ui/ChartCard';
@@ -338,7 +339,7 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({
                 }}
                 useResizeHandler
                 style={{ width: '100%', height: '225px' }}
-                config={{ displayModeBar: false, responsive: true }}
+                config={PLOT_EXPORT_CONFIG}
               />
             </ChartCard>
           )}

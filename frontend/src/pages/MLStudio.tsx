@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Plot from 'react-plotly.js';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { api } from '@/services/api';
 import { Play, AlertCircle, AlertTriangle, ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { ChartCard } from '@/components/ui/ChartCard';
@@ -702,7 +703,7 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                     }}
                     useResizeHandler
                     style={{ width: '100%', height: '250px' }}
-                    config={{ displayModeBar: false, responsive: true }}
+                    config={PLOT_EXPORT_CONFIG}
                   />
                 </ChartCard>
               )}
@@ -747,7 +748,7 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                     }}
                     useResizeHandler
                     style={{ width: '100%', height: '250px' }}
-                    config={{ displayModeBar: false, responsive: true }}
+                    config={PLOT_EXPORT_CONFIG}
                   />
                 </ChartCard>
               )}
@@ -793,7 +794,7 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                     }}
                     useResizeHandler
                     style={{ width: '100%', height: '250px' }}
-                    config={{ displayModeBar: false, responsive: true }}
+                    config={PLOT_EXPORT_CONFIG}
                   />
                 </ChartCard>
               )}
@@ -838,7 +839,7 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                     }}
                     useResizeHandler
                     style={{ width: '100%', height: '250px' }}
-                    config={{ displayModeBar: false, responsive: true }}
+                    config={PLOT_EXPORT_CONFIG}
                   />
                 </ChartCard>
               )}

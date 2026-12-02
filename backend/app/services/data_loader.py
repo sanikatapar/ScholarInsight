@@ -83,6 +83,45 @@ def ensure_schema_migrations(db: Session):
         if "updated_at" not in existing_cols:
             db.execute(text("ALTER TABLE dataset_registry ADD COLUMN updated_at DATETIME"))
 
+        # Add deadline and course_focus columns onto scholarship_schemes safely
+        sch_cols = {row[1] for row in db.execute(text("PRAGMA table_info(scholarship_schemes)")).fetchall()}
+        if "application_deadline" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN application_deadline VARCHAR(120) DEFAULT 'Annual NSP Cycle (Verify live date on portal)'"))
+        if "course_focus" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN course_focus VARCHAR(150) DEFAULT 'Regular / Recognized Courses'"))
+        if "scheme_scope" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN scheme_scope VARCHAR(50) DEFAULT 'Central'"))
+        if "eligible_states" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN eligible_states VARCHAR(255) DEFAULT 'All India'"))
+        if "has_income_cap" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN has_income_cap BOOLEAN DEFAULT 1"))
+        if "benefit_summary" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN benefit_summary TEXT"))
+        if "eligibility_summary" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN eligibility_summary TEXT"))
+        if "documents_required_text" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN documents_required_text TEXT"))
+        if "is_budget_baseline" not in sch_cols:
+            db.execute(text("ALTER TABLE scholarship_schemes ADD COLUMN is_budget_baseline BOOLEAN DEFAULT 1"))
+
+        scheme_meta = {
+            "NSP-PMS-SC": ("Annual NSP Window (~Oct–Dec; verify live date on NSP)", "Post-Matric, Degree, Diploma & Research"),
+            "NSP-PMS-ST": ("Annual NSP Window (~Oct–Dec; verify live date on NSP)", "Post-Matric, Degree, Diploma & Vocational"),
+            "NSP-CSSS-COLLEGE": ("Annual NSP Window (~Oct–Dec; verify live date on NSP)", "Regular UG / PG Degree Courses (Arts, Sci, Com, Engg)"),
+            "AICTE-PRAGATI-GIRLS": ("Annual AICTE / NSP Window (~Oct–Dec; verify portal)", "AICTE-Approved Technical Degree / Diploma"),
+            "NSP-MCM-MINORITY": ("Annual NSP Window (~Oct–Dec; verify live date on NSP)", "Professional & Technical UG / PG Courses"),
+            "UGC-ISHAN-UDAY": ("Annual UGC / NSP Window (~Oct–Dec; verify portal)", "General, Technical & Professional UG Degrees (NER)"),
+            "NSP-NMMSS-SCHOOL": ("Annual NSP + State SCERT Exam Window (Verify portal)", "Secondary School Education (Classes IX–XII, Govt/Aided)"),
+            "AICTE-SAKSHAM-PWD": ("Annual AICTE / NSP Window (~Oct–Dec; verify portal)", "AICTE-Approved Technical Degree / Diploma (PwD >= 40%)"),
+        }
+        for s in db.query(ScholarshipScheme).all():
+            if s.code in scheme_meta:
+                s.application_deadline, s.course_focus = scheme_meta[s.code]
+                s.scheme_scope = "Central"
+                s.eligible_states = "North Eastern Region (NER)" if s.code == "UGC-ISHAN-UDAY" else "All India"
+                s.is_budget_baseline = True
+                s.has_income_cap = True
+
         # Normalize any legacy absolute file paths in ml_models to portable project-relative paths
         for m in db.query(MLModel).all():
             if m.file_path and os.path.isabs(m.file_path):
@@ -109,6 +148,11 @@ def initialize_database():
         seed_users(db)
         seed_datasets(db)
         seed_schemes_and_rules(db)
+        try:
+            from scripts.import_govt_schemes import import_myscheme_scholarships
+            import_myscheme_scholarships(db, force_refresh=False)
+        except Exception as imp_err:
+            print(f"Optional MyScheme scholarship import skipped: {imp_err}")
         seed_geography_and_districts(db)
         run_initial_clustering_and_anomalies(db)
         seed_modern_datasets(db)
@@ -471,6 +515,17 @@ def seed_schemes_and_rules(db: Session):
         }
     ]
 
+    scheme_meta = {
+        "NSP-PMS-SC": ("Annual NSP Window (~Oct–Dec; verify live date on NSP)", "Post-Matric, Degree, Diploma & Research"),
+        "NSP-PMS-ST": ("Annual NSP Window (~Oct–Dec; verify live date on NSP)", "Post-Matric, Degree, Diploma & Vocational"),
+        "NSP-CSSS-COLLEGE": ("Annual NSP Window (~Oct–Dec; verify live date on NSP)", "Regular UG / PG Degree Courses (Arts, Sci, Com, Engg)"),
+        "AICTE-PRAGATI-GIRLS": ("Annual AICTE / NSP Window (~Oct–Dec; verify portal)", "AICTE-Approved Technical Degree / Diploma"),
+        "NSP-MCM-MINORITY": ("Annual NSP Window (~Oct–Dec; verify live date on NSP)", "Professional & Technical UG / PG Courses"),
+        "UGC-ISHAN-UDAY": ("Annual UGC / NSP Window (~Oct–Dec; verify portal)", "General, Technical & Professional UG Degrees (NER)"),
+        "NSP-NMMSS-SCHOOL": ("Annual NSP + State SCERT Exam Window (Verify portal)", "Secondary School Education (Classes IX–XII, Govt/Aided)"),
+        "AICTE-SAKSHAM-PWD": ("Annual AICTE / NSP Window (~Oct–Dec; verify portal)", "AICTE-Approved Technical Degree / Diploma (PwD >= 40%)"),
+    }
+
     for s_info in schemes_data:
         rules_list = s_info.pop("rules")
         s_info["source_url"] = "https://scholarships.gov.in/All-Scholarships"
@@ -478,6 +533,8 @@ def seed_schemes_and_rules(db: Session):
         s_info["verification_date"] = "Academic Year 2024-25"
         s_info["verification_status"] = "Verified"
         s_info["academic_year"] = "2024-25"
+        if s_info["code"] in scheme_meta:
+            s_info["application_deadline"], s_info["course_focus"] = scheme_meta[s_info["code"]]
         scheme = ScholarshipScheme(**s_info)
         db.add(scheme)
         db.flush()

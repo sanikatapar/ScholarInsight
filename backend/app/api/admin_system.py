@@ -1,9 +1,12 @@
 import sys
 import os
+import re
+import sqlite3
 import datetime
 from typing import Dict, Any, List
 import fastapi
 from fastapi import APIRouter, Depends, HTTPException, Body
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
@@ -15,6 +18,9 @@ from backend.app.models.db_models import (
 )
 
 router = APIRouter(prefix="/admin", tags=["System Monitoring & Platform Settings"])
+
+BACKUP_DIR = os.path.join(settings.DATA_DIR, "backups")
+os.makedirs(BACKUP_DIR, exist_ok=True)
 
 
 @router.get("/system-info")
@@ -140,4 +146,145 @@ def update_system_settings(
     ))
     db.commit()
     return {"message": "Platform settings saved", "updated_keys": updated_keys}
+
+
+def _safe_backup_path(filename: str) -> str:
+    if not re.match(r"^[a-zA-Z0-9._-]+\.db$", filename or ""):
+        raise HTTPException(status_code=400, detail="Invalid backup filename.")
+    real_dir = os.path.realpath(BACKUP_DIR)
+    target = os.path.realpath(os.path.join(BACKUP_DIR, filename))
+    if not target.startswith(real_dir + os.sep):
+        raise HTTPException(status_code=403, detail="Access denied for backup file path.")
+    return target
+
+
+@router.get("/backups")
+def list_database_backups(
+    current_user: User = Depends(require_role(["Admin"])),
+):
+    """Admin-only list of SQLite database snapshots inside data/backups."""
+    files = []
+    for fname in sorted(os.listdir(BACKUP_DIR), reverse=True):
+        if not fname.endswith(".db"):
+            continue
+        fp = os.path.join(BACKUP_DIR, fname)
+        stat = os.stat(fp)
+        files.append({
+            "filename": fname,
+            "size_mb": round(stat.st_size / (1024 * 1024), 2),
+            "created_at": datetime.datetime.utcfromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        })
+    return files
+
+
+@router.post("/backups/create")
+def create_database_backup(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["Admin"])),
+):
+    """Create a consistent online atomic SQLite database backup using sqlite3.Connection.backup()."""
+    user_email = current_user.email
+    live_db = os.path.join(settings.DATA_DIR, "scholarinsight.db")
+    if not os.path.exists(live_db):
+        raise HTTPException(status_code=404, detail="Primary SQLite database file not found.")
+
+    ts = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    backup_name = f"scholarinsight_backup_{ts}.db"
+    backup_path = os.path.join(BACKUP_DIR, backup_name)
+
+    src_conn = sqlite3.connect(live_db)
+    dst_conn = sqlite3.connect(backup_path)
+    try:
+        with dst_conn:
+            src_conn.backup(dst_conn)
+    finally:
+        dst_conn.close()
+        src_conn.close()
+
+    size_mb = round(os.path.getsize(backup_path) / (1024 * 1024), 2)
+    db.add(AuditLog(
+        user_email=user_email,
+        action="DATABASE_BACKUP_CREATED",
+        entity=backup_name,
+        details=f"Created atomic SQLite backup ({size_mb} MB).",
+    ))
+    db.commit()
+    return {"message": "Database backup created", "filename": backup_name, "size_mb": size_mb}
+
+
+@router.get("/backups/{filename}/download")
+def download_database_backup(
+    filename: str,
+    current_user: User = Depends(require_role(["Admin"])),
+):
+    target = _safe_backup_path(filename)
+    if not os.path.exists(target):
+        raise HTTPException(status_code=404, detail="Backup file not found.")
+    return FileResponse(target, media_type="application/octet-stream", filename=filename)
+
+
+@router.post("/backups/{filename}/restore")
+def restore_database_backup(
+    filename: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["Admin"])),
+):
+    """Validate snapshot integrity and atomically restore SQLite DB after saving a pre-restore safety copy."""
+    user_email = current_user.email
+    src_path = _safe_backup_path(filename)
+    if not os.path.exists(src_path):
+        raise HTTPException(status_code=404, detail="Backup file not found.")
+
+    live_db = os.path.join(settings.DATA_DIR, "scholarinsight.db")
+    if not os.path.exists(live_db):
+        raise HTTPException(status_code=404, detail="Live database file not found.")
+
+    # Verify backup file integrity before restoring
+    chk_conn = sqlite3.connect(src_path)
+    try:
+        check_res = chk_conn.execute("PRAGMA integrity_check").fetchone()
+        if not check_res or check_res[0].lower() != "ok":
+            raise HTTPException(status_code=400, detail="Backup file failed SQLite integrity check.")
+    finally:
+        chk_conn.close()
+
+    # Create pre-restore safety snapshot
+    ts = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    safety_name = f"pre_restore_safety_{ts}.db"
+    safety_path = os.path.join(BACKUP_DIR, safety_name)
+
+    live_conn = sqlite3.connect(live_db)
+    safe_conn = sqlite3.connect(safety_path)
+    try:
+        with safe_conn:
+            live_conn.backup(safe_conn)
+    finally:
+        safe_conn.close()
+        live_conn.close()
+
+    db.close()
+
+    # Perform online atomic restore
+    bkp_conn = sqlite3.connect(src_path)
+    dst_conn = sqlite3.connect(live_db)
+    try:
+        with dst_conn:
+            bkp_conn.backup(dst_conn)
+    finally:
+        dst_conn.close()
+        bkp_conn.close()
+
+    # Log recovery event in fresh session
+    db.add(AuditLog(
+        user_email=user_email,
+        action="DATABASE_RESTORED",
+        entity=filename,
+        details=f"Restored database from {filename} (pre-restore safety copy: {safety_name}).",
+    ))
+    db.commit()
+    return {
+        "message": f"Database restored from '{filename}' (safety backup saved as '{safety_name}').",
+        "restored_from": filename,
+        "safety_backup": safety_name,
+    }
 

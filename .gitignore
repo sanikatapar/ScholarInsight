@@ -17,6 +17,7 @@ __pycache__/
 *.db-journal
 data/uploads/*
 data/reports/*
+data/backups/*.db
 
 # OS
 Thumbs.db

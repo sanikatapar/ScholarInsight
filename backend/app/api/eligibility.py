@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any
+from collections import defaultdict
+import re
 
 from backend.app.core.database import get_db
 from backend.app.core.security import require_role
@@ -13,6 +15,22 @@ NER_STATES = {
     "arunachal pradesh", "assam", "manipur", "meghalaya",
     "mizoram", "nagaland", "sikkim", "tripura",
 }
+
+
+def _norm_state_key(name: str) -> str:
+    low = re.sub(r"\s+", " ", (name or "").strip().lower())
+    low = low.replace("&", " and ")
+    low = re.sub(r"\s+", " ", low).strip()
+    aliases = {
+        "a n islands": "andaman and nicobar islands",
+        "andaman and nicobar": "andaman and nicobar islands",
+        "nct of delhi": "delhi",
+        "pondicherry": "puducherry",
+        "orissa": "odisha",
+        "dadra and nagar haveli": "dadra and nagar haveli and daman and diu",
+        "daman and diu": "dadra and nagar haveli and daman and diu",
+    }
+    return aliases.get(low, low)
 
 AUTHORITY_DISCLAIMER = (
     "Advisory pre-screening only based on documented NSP/AICTE/UGC guidelines. "
@@ -34,14 +52,16 @@ SCHEME_DOCUMENTS: Dict[str, List[str]] = {
 def _normalize_edu_tokens(level_str: str) -> set[str]:
     low = (level_str or "").lower()
     tokens = set()
-    if any(k in low for k in ("pre-matric", "secondary", "ix", "x", "school")):
+    if any(k in low for k in ("pre-matric", "secondary", "ix", "x", "school", "classes i")):
         tokens.add("school_secondary")
     if any(k in low for k in ("post-matric", "higher secondary", "xi", "xii")):
         tokens.add("post_matric")
     if any(k in low for k in ("technical", "diploma", "professional")):
         tokens.add("technical_professional")
-    if any(k in low for k in ("undergraduate", "postgraduate", "college", "university", "degree")):
+    if any(k in low for k in ("undergraduate", "postgraduate", "college", "university", "degree", "higher education")):
         tokens.add("higher_ed_degree")
+    if any(k in low for k in ("doctoral", "ph.d", "phd", "research")):
+        tokens.add("research_doctoral")
     return tokens
 
 
@@ -52,7 +72,7 @@ def _education_level_matches(scheme_level: str, applicant_level: str) -> bool:
         return True
     if s_toks & a_toks:
         return True
-    if "post_matric" in s_toks and ("higher_ed_degree" in a_toks or "technical_professional" in a_toks):
+    if "post_matric" in s_toks and ("higher_ed_degree" in a_toks or "technical_professional" in a_toks or "research_doctoral" in a_toks):
         return True
     return False
 
@@ -163,10 +183,15 @@ def evaluate_eligibility(req: EligibilityCheckRequest, db: Session = Depends(get
         raise HTTPException(status_code=400, detail="Education level is required.")
 
     schemes = db.query(ScholarshipScheme).filter(ScholarshipScheme.is_active == True).all()
+    all_rules = db.query(EligibilityRule).all()
+    rules_by_scheme: Dict[int, List[EligibilityRule]] = defaultdict(list)
+    for r in all_rules:
+        rules_by_scheme[r.scheme_id].append(r)
+
     results = []
 
     for s in schemes:
-        rules = db.query(EligibilityRule).filter(EligibilityRule.scheme_id == s.id).all()
+        rules = rules_by_scheme.get(s.id, [])
 
         reasons: List[str] = []
         blocks: List[str] = []
@@ -174,9 +199,12 @@ def evaluate_eligibility(req: EligibilityCheckRequest, db: Session = Depends(get
         score = 100
         checked_params = set()
 
-        # 1. Income Ceiling
+        # 1. Income Ceiling (honestly distinguish merit/caste schemes with no explicit income cap)
         checked_params.add("annual_family_income_inr")
-        if req.annual_family_income_inr <= s.annual_income_ceiling_inr:
+        has_cap = bool(s.has_income_cap) and (s.annual_income_ceiling_inr or 0.0) > 0.0
+        if not has_cap:
+            reasons.append("No explicit annual family income ceiling specified in scheme guidelines")
+        elif req.annual_family_income_inr <= s.annual_income_ceiling_inr:
             reasons.append(
                 f"Family income ₹{req.annual_family_income_inr:,.0f} meets ceiling of ₹{s.annual_income_ceiling_inr:,.0f}"
             )
@@ -184,19 +212,22 @@ def evaluate_eligibility(req: EligibilityCheckRequest, db: Session = Depends(get
             blocks.append(
                 f"Family income ₹{req.annual_family_income_inr:,.0f} exceeds ceiling of ₹{s.annual_income_ceiling_inr:,.0f}"
             )
-            score -= 40
+            score -= 45
 
         # 2. Academic Percentage
         checked_params.add("academic_percentage")
-        if req.academic_percentage >= s.min_academic_percentage:
+        min_pct = float(s.min_academic_percentage or 0.0)
+        if min_pct <= 0.0:
+            reasons.append("No strict percentage cutoff (valid enrolment / passing exam required)")
+        elif req.academic_percentage >= min_pct:
             reasons.append(
-                f"Academic score {req.academic_percentage:.1f}% meets cutoff of {s.min_academic_percentage:.1f}%"
+                f"Academic score {req.academic_percentage:.1f}% meets cutoff of {min_pct:.1f}%"
             )
         else:
             blocks.append(
-                f"Academic score {req.academic_percentage:.1f}% is below cutoff of {s.min_academic_percentage:.1f}%"
+                f"Academic score {req.academic_percentage:.1f}% is below cutoff of {min_pct:.1f}%"
             )
-            score -= 35
+            score -= 40
 
         # 3. Education Level condition
         if _education_level_matches(s.level or "", req.education_level):
@@ -204,6 +235,27 @@ def evaluate_eligibility(req: EligibilityCheckRequest, db: Session = Depends(get
         else:
             blocks.append(f"Scheme targets '{s.level}', whereas applicant selected '{req.education_level}'")
             score -= 40
+
+        # 3b. Course & Institution Type check when specified
+        course_low = (req.course_type or "").lower()
+        inst_low = (req.institution_type or "").lower()
+        if course_low and "any" not in course_low:
+            if s.code in ("AICTE-PRAGATI-GIRLS", "AICTE-SAKSHAM-PWD", "NSP-MCM-MINORITY") and "general" in course_low:
+                blocks.append(f"Scheme focuses on '{s.course_focus}', not general humanities/commerce courses")
+                score -= 35
+            elif s.code == "NSP-NMMSS-SCHOOL" and any(k in course_low for k in ("engineering", "technical", "medical", "degree", "diploma")):
+                blocks.append("NMMSS applies only to school students (Classes IX–XII), not college/technical courses")
+                score -= 45
+            else:
+                reasons.append(f"Course focus '{req.course_type}' aligns with '{s.course_focus}'")
+
+        if inst_low and "all" not in inst_low:
+            if s.code == "NSP-NMMSS-SCHOOL" and "private unaided" in inst_low:
+                blocks.append("NMMSS requires enrolment in Government, Government-Aided, or Local Body schools")
+                score -= 45
+            elif s.code in ("AICTE-PRAGATI-GIRLS", "AICTE-SAKSHAM-PWD") and "school" in inst_low:
+                blocks.append("AICTE schemes require admission in an AICTE-approved technical institution")
+                score -= 40
 
         # 4. Social Category & Disability condition
         checked_params.add("category")
@@ -218,11 +270,13 @@ def evaluate_eligibility(req: EligibilityCheckRequest, db: Session = Depends(get
             if not (req.category or "").strip():
                 missing_criteria.append(f"Social category confirmation required ({s.beneficiary_category})")
                 score -= 20
-            elif s.beneficiary_category.upper() == req.category.upper():
-                reasons.append(f"Social category '{req.category}' matches scheme target")
+            elif s.beneficiary_category.upper() == req.category.upper() or (
+                s.beneficiary_category.upper() == "EWS" and "EWS" in req.category.upper()
+            ):
+                reasons.append(f"Social category '{req.category}' matches scheme target ({s.beneficiary_category})")
             else:
                 blocks.append(f"Scheme is reserved for {s.beneficiary_category} category candidates")
-                score -= 45
+                score -= 50
 
         # 5. Gender criterion
         checked_params.add("gender")
@@ -236,21 +290,44 @@ def evaluate_eligibility(req: EligibilityCheckRequest, db: Session = Depends(get
                 blocks.append("Scheme is reserved exclusively for female candidates")
                 score -= 50
 
-        # 6. Scheme-specific Domicile condition (UGC Ishan Uday NER) — distinguish missing state vs ineligible state
-        if s.code == "UGC-ISHAN-UDAY":
+        # 6. Generic State / NER / Pan-India Domicile verification across all Central + State schemes
+        el_states = (s.eligible_states or "All India").strip()
+        scope_val = s.scheme_scope or "Central"
+        hard_domicile_block = False
+        if el_states == "All India":
+            reasons.append("Pan-India scheme open to eligible applicants across all Indian States & UTs")
+        elif "ner" in el_states.lower() or s.code == "UGC-ISHAN-UDAY":
             if req.domicile_state and req.domicile_state != "All":
-                if req.domicile_state.strip().lower() in NER_STATES:
+                if _norm_state_key(req.domicile_state) in NER_STATES:
                     reasons.append(f"Domicile '{req.domicile_state}' is an eligible North Eastern state")
                 else:
                     blocks.append(
-                        f"Ishan Uday applies strictly to domiciled students from the 8 North Eastern states (got '{req.domicile_state}')"
+                        f"Scheme applies strictly to domiciled students from the 8 North Eastern states (got '{req.domicile_state}')"
                     )
-                    score -= 45
+                    hard_domicile_block = True
+                    score -= 80
             else:
                 missing_criteria.append(
                     "Domicile State / UT required to verify 8 North Eastern Region (NER) state eligibility"
                 )
                 score -= 15
+        else:
+            # Specific State / UT government scheme
+            if req.domicile_state and req.domicile_state != "All":
+                if _norm_state_key(req.domicile_state) == _norm_state_key(el_states):
+                    reasons.append(f"Domicile '{req.domicile_state}' matches state scheme ({el_states})")
+                    score += 5
+                else:
+                    blocks.append(
+                        f"State scheme restricted exclusively to {el_states} residents (applicant selected '{req.domicile_state}')"
+                    )
+                    hard_domicile_block = True
+                    score -= 80
+            else:
+                missing_criteria.append(
+                    f"Domicile State required to confirm {el_states} residency"
+                )
+                score -= 20
 
         # 7. Evaluate any additional configurable EligibilityRule rows in DB
         for r in rules:
@@ -267,36 +344,51 @@ def evaluate_eligibility(req: EligibilityCheckRequest, db: Session = Depends(get
             status = "Fully Eligible"
         elif len(blocks) == 0 and len(missing_criteria) > 0:
             status = "Missing Profile Info"
-        elif len(blocks) == 1 and score >= 25:
+        elif len(blocks) == 1 and score >= 25 and not hard_domicile_block:
             status = "Partially Eligible"
         else:
             status = "Disqualified"
+
+        parsed_docs = SCHEME_DOCUMENTS.get(s.code)
+        if not parsed_docs and s.documents_required_text:
+            parsed_docs = [d.strip() for d in s.documents_required_text.split("|") if d.strip()][:5]
+        if not parsed_docs:
+            parsed_docs = ["Income Certificate", "Qualifying Academic Marksheet", "Institution Bonafide", "Aadhaar/Bank Passbook"]
 
         results.append({
             "scheme_id": s.id,
             "scheme_name": s.name,
             "scheme_code": s.code,
             "ministry": s.ministry,
+            "scheme_scope": scope_val,
+            "eligible_states": el_states,
+            "has_income_cap": has_cap,
             "education_level": s.level,
+            "course_focus": s.course_focus or "Regular / Recognized Courses",
+            "application_deadline": s.application_deadline or "Annual NSP Cycle (Verify live date on portal)",
             "academic_year": s.academic_year or "2024-25",
             "source_type": s.source_type or "National Scholarship Portal (NSP) Guidelines",
             "source_url": s.source_url or "https://scholarships.gov.in/All-Scholarships",
             "website_url": s.website_url or "https://scholarships.gov.in",
             "authority_disclaimer": AUTHORITY_DISCLAIMER,
             "grant_amount_annual_inr": s.grant_amount_annual_inr,
+            "benefit_summary": s.benefit_summary,
             "status": status,
             "match_score": max(0, score),
             "reasons": reasons,
             "blocks": blocks,
             "missing_criteria": missing_criteria,
-            "required_documents": SCHEME_DOCUMENTS.get(
-                s.code, ["Income Certificate", "Qualifying Academic Marksheet", "Institution Verification", "Aadhaar/Bank Passbook"]
-            ),
+            "required_documents": parsed_docs,
         })
 
     rank_order = {"Fully Eligible": 3, "Missing Profile Info": 2, "Partially Eligible": 1, "Disqualified": 0}
     results.sort(
-        key=lambda x: (rank_order.get(x["status"], 0), x["match_score"], x["grant_amount_annual_inr"]),
+        key=lambda x: (
+            rank_order.get(x["status"], 0),
+            x["match_score"],
+            x["scheme_scope"] == "State",
+            x["grant_amount_annual_inr"],
+        ),
         reverse=True,
     )
     return results

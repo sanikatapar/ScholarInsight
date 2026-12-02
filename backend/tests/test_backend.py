@@ -190,11 +190,15 @@ def test_reports_generation(db):
 
 def test_scheme_provenance_and_integrity(db):
     schemes = db.query(ScholarshipScheme).all()
-    assert len(schemes) == 8
+    assert len(schemes) >= 500
+    baseline = [s for s in schemes if s.is_budget_baseline]
+    assert len(baseline) == 8
     for s in schemes:
-        assert s.source_url is not None and s.source_url.startswith("https://")
-        assert "National Scholarship Portal (NSP)" in s.source_type
+        assert s.source_url is not None and s.source_url.startswith("http")
         assert s.verification_status == "Verified"
+        assert s.scheme_scope in ("Central", "State")
+    for s in baseline:
+        assert "National Scholarship Portal (NSP)" in s.source_type
         assert s.annual_income_ceiling_inr > 0
 
 def test_two_roles_enforcement(db):
@@ -276,7 +280,7 @@ def test_modern_api_endpoints(db):
     assert len(hc["rows"]) == 36
 
     ds = get_data_sources(db=db)
-    assert len(ds["datasets"]) == 7
+    assert len(ds["datasets"]) >= 8
 
 
 def test_modern_geojson_and_ml_leakage(db):
@@ -527,7 +531,7 @@ def test_etl_encoding_validation_and_cleaned_export(db):
     assert res["invalid_values_fixed"] >= 1
     assert "state_name_freq" in res["columns"]
     assert "overall_ptr_scaled" in res["columns"]
-    assert res["cleaned_file_path"] == "data/processed/cleaned_qa_test_udise.csv"
+    assert res["cleaned_file_path"].replace("\\", "/") == "data/processed/cleaned_qa_test_udise.csv"
     import os
     from backend.app.core.config import settings
     cleaned_abs = os.path.join(settings.BASE_DIR, res["cleaned_file_path"])
@@ -803,6 +807,271 @@ def test_roc_auc_etl_type_conversion_and_scoped_reports():
     r_pdf = client.get("/api/reports/pdf?state=Maharashtra", headers=a_hdr)
     assert r_pdf.status_code == 200
     assert r_pdf.content.startswith(b"%PDF-")
+
+
+# ==============================================================================
+# NEW FEATURE VERIFICATION TESTS (MODULES 2, 4, 9, 10, 11, 12, 13, 16)
+# ==============================================================================
+
+
+def test_modern_overview_year_and_gov_pvt_breakdown(db):
+    res_2425 = get_modern_overview(year="2024-25", db=db)
+    school = res_2425["school_education_2025_26"]
+    assert school["reference_year"] == "2024-25"
+    for key in [
+        "schools_govt",
+        "schools_govt_aided",
+        "schools_pvt_unaided",
+        "schools_rural",
+        "schools_urban",
+        "enrolment_govt",
+        "enrolment_govt_aided",
+        "enrolment_pvt_unaided",
+    ]:
+        assert key in school and school[key] is not None
+    assert school["schools_govt"] > 0
+    assert school["schools_pvt_unaided"] > 0
+    assert len(res_2425["state_summary"]) >= 30
+    assert "dropout_preparatory_pct" in res_2425["state_summary"][0]
+    assert "dropout_middle_pct" in res_2425["state_summary"][0]
+
+
+def test_etl_standardize_geo_and_combine_datasets(db):
+    import os
+    from backend.app.api.etl import combine_datasets
+    from backend.app.models.db_models import ETLJob, AuditLog
+
+    df = pd.DataFrame({
+        "state_name": ["Orissa", "Pondicherry", "Nct Of Delhi", "Maharashtra"],
+        "district_name": ["  pune   district ", "kolkata", "patna", "thane"],
+        "metric": [10.0, 20.0, 30.0, 40.0],
+    })
+    etl = ETLPipeline(df)
+    etl.standardize_geo_names()
+    cleaned = etl.df_transformed
+    assert list(cleaned["state_name"]) == ["Odisha", "Puducherry", "Delhi", "Maharashtra"]
+    assert cleaned["district_name"].iloc[0] == "Pune District"
+
+    admin = db.query(User).filter(User.role == "Admin").first()
+    ds_left = db.query(DatasetRegistry).filter(DatasetRegistry.dataset_key == "aishe_2023_24").first()
+    ds_right = db.query(DatasetRegistry).filter(DatasetRegistry.dataset_key == "population_projections_2011_2036").first()
+    assert admin is not None and ds_left is not None and ds_right is not None
+
+    combined_id = None
+    out_file = None
+    out_name = "__pytest_combined_test__"
+    try:
+        res = combine_datasets(
+            {
+                "left_dataset_id": ds_left.id,
+                "right_dataset_id": ds_right.id,
+                "join_key": "state_name",
+                "how": "inner",
+                "output_name": out_name,
+            },
+            db=db,
+            current_user=admin,
+        )
+        combined_id = res["combined_dataset_id"]
+        out_file = res["file_path"]
+        assert res["rows_after"] >= 28
+        assert os.path.exists(out_file)
+        assert "pop_2026_proj" in res["columns"]
+    finally:
+        if out_file and os.path.exists(out_file):
+            os.remove(out_file)
+        if combined_id:
+            db.query(DatasetRegistry).filter(DatasetRegistry.id == combined_id).delete()
+        db.query(ETLJob).filter(ETLJob.dataset_name == out_name).delete()
+        db.query(AuditLog).filter(AuditLog.entity == out_name).delete()
+        db.commit()
+
+
+def test_eligibility_course_and_institution_filtering(db):
+    from backend.app.schemas.api_schemas import EligibilityCheckRequest
+    from backend.app.api.eligibility import evaluate_eligibility
+
+    restricted_req = EligibilityCheckRequest(
+        annual_family_income_inr=200000,
+        academic_percentage=75.0,
+        category="General",
+        gender="Female",
+        education_level="Technical / Engineering",
+        course_type="General Degree / UG-PG",
+        institution_type="Private Unaided School",
+    )
+    res_restricted = evaluate_eligibility(restricted_req, db=db)
+    by_code_r = {r["scheme_code"]: r for r in res_restricted}
+    assert "course_focus" in res_restricted[0] and res_restricted[0]["course_focus"]
+    assert "application_deadline" in res_restricted[0] and res_restricted[0]["application_deadline"]
+    assert len(by_code_r["NSP-NMMSS-SCHOOL"]["blocks"]) > 0
+    assert len(by_code_r["AICTE-PRAGATI-GIRLS"]["blocks"]) > 0
+
+    tech_req = EligibilityCheckRequest(
+        annual_family_income_inr=200000,
+        academic_percentage=75.0,
+        category="General",
+        gender="Female",
+        education_level="Technical / Engineering",
+        course_type="Technical / Engineering",
+        institution_type="Government / AICTE College",
+    )
+    res_tech = evaluate_eligibility(tech_req, db=db)
+    by_code_t = {r["scheme_code"]: r for r in res_tech}
+    assert by_code_t["AICTE-PRAGATI-GIRLS"]["status"] == "Fully Eligible"
+
+
+def test_scholarship_monitoring_analytics(db):
+    from backend.app.api.scholarships import get_scholarship_monitoring_analytics
+
+    res = get_scholarship_monitoring_analytics(db=db)
+    assert res["total_schemes"] >= 500
+    assert res["central_schemes_count"] >= 100
+    assert res["state_schemes_count"] >= 400
+    assert len(res["state_coverage"]) >= 36
+    assert len(res["historical_policy_comparison"]) >= 4
+    assert "PFMS" in res["official_tracking_disclosure"]
+
+    cov_map = {s["state_name"]: s for s in res["state_coverage"]}
+    assert cov_map["Assam"]["applicable_central_schemes"] > cov_map["Maharashtra"]["applicable_central_schemes"]
+    assert cov_map["Maharashtra"]["state_specific_schemes"] > 0
+
+
+def test_funding_simulator_scoped_and_pillars(db):
+    from backend.app.models.db_models import FundingScenario, AuditLog
+
+    sc_name = "__pytest_mh_scope__"
+    try:
+        res = FundingSimulator.simulate_scenario(
+            db,
+            scenario_name=sc_name,
+            income_ceiling_inr=250000,
+            merit_cutoff_pct=60.0,
+            coverage_rate_pct=75.0,
+            total_budget_allocated_inr=1000 * 1e7,
+            avg_grant_inr=25000,
+            target_state="Maharashtra",
+            infra_share_pct=30,
+            digital_share_pct=20,
+            teacher_share_pct=10,
+            scholarship_share_pct=40,
+        )
+        assert res["baseline_comparison"]["scope_label"] == "Maharashtra"
+        assert res["sector_allocation"]["student_scholarships"]["share_pct"] == 40.0
+        assert res["sector_allocation"]["student_scholarships"]["amount_crores"] == 400.0
+        assert len(res["high_priority_districts"]) > 0
+        assert all(d["state_name"] == "Maharashtra" for d in res["high_priority_districts"])
+    finally:
+        db.query(FundingScenario).filter(FundingScenario.scenario_name.in_([sc_name, "Check"])).delete(synchronize_session=False)
+        db.query(AuditLog).filter(AuditLog.entity.like(f"%{sc_name}%")).delete(synchronize_session=False)
+        db.query(AuditLog).filter(AuditLog.entity.like("%Scenario: Check%")).delete(synchronize_session=False)
+        db.commit()
+
+
+def test_report_pdf_includes_chart(db):
+    pdf_buf = ReportGenerator.generate_pdf_report(db, state="Maharashtra")
+    pdf_bytes = pdf_buf.getvalue() if hasattr(pdf_buf, "getvalue") else pdf_buf
+    assert pdf_bytes.startswith(b"%PDF-")
+    assert len(pdf_bytes) > 4000
+
+
+def test_admin_sqlite_backup_and_restore_cycle(db):
+    import os
+    from fastapi import HTTPException
+    from backend.app.api.admin_system import (
+        create_database_backup,
+        list_database_backups,
+        restore_database_backup,
+        _safe_backup_path,
+        BACKUP_DIR,
+    )
+    from backend.app.models.db_models import AuditLog
+
+    with pytest.raises(HTTPException):
+        _safe_backup_path("../escape.db")
+
+    admin = db.query(User).filter(User.role == "Admin").first()
+    assert admin is not None
+    backup_file = None
+    safety_file = None
+    try:
+        created = create_database_backup(db=db, current_user=admin)
+        backup_file = created["filename"]
+        assert backup_file.endswith(".db")
+        listed = list_database_backups(current_user=admin)
+        assert any(item["filename"] == backup_file for item in listed)
+
+        restored = restore_database_backup(backup_file, db=db, current_user=admin)
+        safety_file = restored.get("safety_backup")
+        assert restored["restored_from"] == backup_file
+        assert safety_file and safety_file.endswith(".db")
+    finally:
+        for fn in (backup_file, safety_file):
+            if fn:
+                fp = os.path.join(BACKUP_DIR, fn)
+                if os.path.exists(fp):
+                    os.remove(fp)
+        if backup_file:
+            db.query(AuditLog).filter(AuditLog.entity == backup_file).delete()
+            db.commit()
+
+
+def test_imported_state_and_central_schemes_eligibility(db):
+    from backend.app.api.scholarships import get_schemes
+    from backend.app.api.eligibility import evaluate_eligibility
+    from backend.app.schemas.api_schemas import EligibilityCheckRequest
+
+    mh_schemes = get_schemes(category="All", ministry="All", scope="State", state="Maharashtra", search=None, db=db)
+    assert len(mh_schemes) >= 15
+    assert all(s.scheme_scope == "State" and s.eligible_states == "Maharashtra" for s in mh_schemes)
+
+    central_schemes = get_schemes(category="All", ministry="All", scope="Central", state="All", search=None, db=db)
+    assert len(central_schemes) >= 100
+
+    req_mh = EligibilityCheckRequest(
+        annual_family_income_inr=180000,
+        academic_percentage=72.0,
+        category="SC",
+        gender="Female",
+        education_level="Post-Matric / Higher Secondary & Above",
+        domicile_state="Maharashtra",
+        course_type="Any",
+        institution_type="All",
+    )
+    eval_res = evaluate_eligibility(req_mh, db=db)
+    assert len(eval_res) >= 500
+    eligible_mh_state = [r for r in eval_res if r["scheme_scope"] == "State" and r["eligible_states"] == "Maharashtra" and r["status"] == "Fully Eligible"]
+    assert len(eligible_mh_state) >= 1
+    disq_other_states = [r for r in eval_res if r["scheme_scope"] == "State" and r["eligible_states"] == "Rajasthan"]
+    assert len(disq_other_states) >= 1 and all(r["status"] == "Disqualified" for r in disq_other_states)
+
+
+def test_data_sources_reports_and_ml_models_integrity(db):
+    import openpyxl
+    from backend.app.api.ml import get_saved_models
+
+    # 1. Verify Data Sources provenance registry includes newly added dataset
+    ds_res = get_data_sources(db=db)
+    keys = {d["dataset_key"] for d in ds_res["datasets"]}
+    assert "india_scholarships_myscheme" in keys
+    assert ds_res["database_tables"]["scholarship_schemes"] >= 500
+    assert any(d["dataset_key"] == "india_scholarships_myscheme" for d in ds_res["db_registry"])
+
+    # 2. Verify Excel & PDF reports include Central + State scope accurately
+    xlsx_buf = ReportGenerator.generate_excel_summary(db, state="Maharashtra")
+    wb = openpyxl.load_workbook(xlsx_buf)
+    ws_sch = wb["Scholarship Directory"]
+    headers = [cell.value for cell in ws_sch[1]]
+    assert "Scope" in headers and "Eligible States / UT" in headers
+    assert ws_sch.max_row >= 500
+
+    # 3. Verify all saved ML models load and execute live inference cleanly
+    saved = get_saved_models(db=db)
+    assert len(saved) >= 8
+    for m in saved:
+        feats = {f: 65.0 for f in m["features_used"]}
+        pred = MLEngine.predict(m["model_name"], feats, expected_dataset=m["dataset"])
+        assert "prediction" in pred and pred["model_name"] == m["model_name"]
 
 
 

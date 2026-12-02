@@ -105,6 +105,15 @@ class ScholarshipScheme(Base):
     verification_date = Column(String(50), default="Academic Year 2024-25")
     verification_status = Column(String(50), default="Verified")
     academic_year = Column(String(50), default="2024-25")
+    application_deadline = Column(String(120), default="Annual NSP Cycle (Verify live date on portal)")
+    course_focus = Column(String(150), default="Regular / Recognized Courses")
+    scheme_scope = Column(String(50), default="Central")  # Central or State
+    eligible_states = Column(String(255), default="All India")  # All India, North Eastern Region (NER), or State/UT name
+    has_income_cap = Column(Boolean, default=True)
+    benefit_summary = Column(Text, nullable=True)
+    eligibility_summary = Column(Text, nullable=True)
+    documents_required_text = Column(Text, nullable=True)
+    is_budget_baseline = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     rules = relationship("EligibilityRule", back_populates="scheme_rel")

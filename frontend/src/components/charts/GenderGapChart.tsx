@@ -1,6 +1,7 @@
 import React from 'react';
 import Plot from 'react-plotly.js';
 import { ChartCard } from '@/components/ui/ChartCard';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { StateComparisonItem } from './StateComparisonBarChart';
 
 interface GenderGapChartProps {
@@ -105,7 +106,7 @@ export const GenderGapChart: React.FC<GenderGapChartProps> = ({
         }}
         useResizeHandler={true}
         style={{ width: '100%', height: '100%' }}
-        config={{ displayModeBar: false, responsive: true }}
+        config={PLOT_EXPORT_CONFIG}
       />
     </ChartCard>
   );

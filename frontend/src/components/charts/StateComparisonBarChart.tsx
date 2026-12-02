@@ -1,6 +1,7 @@
 import React from 'react';
 import Plot from 'react-plotly.js';
 import { ChartCard } from '@/components/ui/ChartCard';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 
 export interface StateComparisonItem {
   name: string;
@@ -132,7 +133,7 @@ export const StateComparisonBarChart: React.FC<StateComparisonBarChartProps> = (
           }}
           useResizeHandler={true}
           style={{ width: '100%', height: '100%' }}
-          config={{ displayModeBar: false, responsive: true }}
+          config={PLOT_EXPORT_CONFIG}
         />
       </div>
     </ChartCard>

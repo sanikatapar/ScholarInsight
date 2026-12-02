@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useOutletContext } from 'react-router-dom';
+import Plot from 'react-plotly.js';
 import { api } from '@/services/api';
 import { EDADashboard } from './EDADashboard';
 import { StatisticalLab } from './StatisticalLab';
@@ -8,7 +9,9 @@ import { CorrelationHeatmap } from '@/components/charts/CorrelationHeatmap';
 import { ScatterPlotChart } from '@/components/charts/ScatterPlotChart';
 import { StateComparisonBarChart, StateComparisonItem } from '@/components/charts/StateComparisonBarChart';
 import { GenderGapChart } from '@/components/charts/GenderGapChart';
+import { ChartCard } from '@/components/ui/ChartCard';
 import { getFeatureLabel } from '@/utils/featureLabels';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 
 const HISTORICAL_SCATTER_FEATURES = [
   'overall_literacy',
@@ -260,47 +263,141 @@ export const DataAnalysis: React.FC = () => {
       {activeTab === 'outliers' && <AnomalyMonitoring defaultDataset={dataset} />}
 
       {activeTab === 'comparison' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <StateComparisonBarChart
-            states={stateComparisons}
-            metric={compMetric}
-            selectedState={selectedState}
-            loading={compLoading}
-            maxItems={16}
-            height={360}
-            controls={
-              <select
-                aria-label="Comparison Indicator"
-                value={compMetric}
-                onChange={(e) => setCompMetric(e.target.value)}
-                className="text-xs font-medium bg-slate-50 border border-slate-200 rounded px-2 py-1 cursor-pointer"
-              >
-                {dataset === 'udise_2025_26' ? (
-                  <>
-                    <option value="infrastructure_composite_pct">Infra Composite (%)</option>
-                    <option value="computer_pct">Computers (%)</option>
-                    <option value="internet_pct">Internet (%)</option>
-                    <option value="plfs_literacy_7plus">PLFS 2025 Literacy (%)</option>
-                    <option value="aishe_ger_total">AISHE Higher Ed GER (%)</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="avg_literacy">Overall Literacy (%)</option>
-                    <option value="avg_electricity_pct">School Electricity (%)</option>
-                    <option value="avg_computer_pct">School Computers (%)</option>
-                    <option value="avg_composite_index">Composite Index (/100)</option>
-                  </>
-                )}
-              </select>
-            }
-          />
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <StateComparisonBarChart
+              states={stateComparisons}
+              metric={compMetric}
+              selectedState={selectedState}
+              loading={compLoading}
+              maxItems={16}
+              height={360}
+              controls={
+                <select
+                  aria-label="Comparison Indicator"
+                  value={compMetric}
+                  onChange={(e) => setCompMetric(e.target.value)}
+                  className="text-xs font-medium bg-slate-50 border border-slate-200 rounded px-2 py-1 cursor-pointer"
+                >
+                  {dataset === 'udise_2025_26' ? (
+                    <>
+                      <option value="infrastructure_composite_pct">Infra Composite (%)</option>
+                      <option value="computer_pct">Computers (%)</option>
+                      <option value="internet_pct">Internet (%)</option>
+                      <option value="plfs_literacy_7plus">PLFS 2025 Literacy (%)</option>
+                      <option value="aishe_ger_total">AISHE Higher Ed GER (%)</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="avg_literacy">Overall Literacy (%)</option>
+                      <option value="avg_electricity_pct">School Electricity (%)</option>
+                      <option value="avg_computer_pct">School Computers (%)</option>
+                      <option value="avg_composite_index">Composite Index (/100)</option>
+                    </>
+                  )}
+                </select>
+              }
+            />
 
-          <GenderGapChart
-            states={stateComparisons}
-            districts={stateDistricts}
-            selectedState={selectedState}
-            loading={compLoading}
-          />
+            <GenderGapChart
+              states={stateComparisons}
+              districts={stateDistricts}
+              selectedState={selectedState}
+              loading={compLoading}
+            />
+          </div>
+
+          {dataset === 'udise_2025_26' && stateComparisons.length > 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <ChartCard
+                title="Government vs. Private School Share by State (UDISE+ 2025–26)"
+                subtitle="Percentage of students enrolled in Government vs. Private Unaided schools"
+                loading={compLoading}
+                heightClass="h-72"
+              >
+                <Plot
+                  data={[
+                    {
+                      name: 'Govt Enrolment %',
+                      x: stateComparisons.slice(0, 14).map((s: any) => s.name),
+                      y: stateComparisons.slice(0, 14).map((s: any) =>
+                        s.total_students ? Number((((s.enrolment_govt || 0) / s.total_students) * 100).toFixed(1)) : 0
+                      ),
+                      type: 'bar',
+                      marker: { color: '#0F2942' },
+                    },
+                    {
+                      name: 'Private Unaided Enrolment %',
+                      x: stateComparisons.slice(0, 14).map((s: any) => s.name),
+                      y: stateComparisons.slice(0, 14).map((s: any) =>
+                        s.total_students ? Number((((s.enrolment_pvt_unaided || 0) / s.total_students) * 100).toFixed(1)) : 0
+                      ),
+                      type: 'bar',
+                      marker: { color: '#2563EB' },
+                    },
+                  ]}
+                  layout={{
+                    barmode: 'group',
+                    autosize: true,
+                    height: 270,
+                    margin: { l: 42, r: 14, t: 10, b: 80 },
+                    paper_bgcolor: 'transparent',
+                    plot_bgcolor: 'transparent',
+                    xaxis: { tickangle: -35, tickfont: { size: 9.5 } },
+                    yaxis: { title: { text: 'Enrolment Share (%)', font: { size: 10 } }, range: [0, 100], gridcolor: '#F1F5F9' },
+                    legend: { orientation: 'h', y: 1.12, font: { size: 10 } },
+                  }}
+                  useResizeHandler
+                  style={{ width: '100%', height: '270px' }}
+                  config={PLOT_EXPORT_CONFIG}
+                />
+              </ChartCard>
+
+              <ChartCard
+                title="Rural vs. Urban School Distribution by State (UDISE+ 2025–26)"
+                subtitle="Observed Rural vs. Urban school percentage split across states"
+                loading={compLoading}
+                heightClass="h-72"
+              >
+                <Plot
+                  data={[
+                    {
+                      name: 'Rural Schools %',
+                      x: stateComparisons.slice(0, 14).map((s: any) => s.name),
+                      y: stateComparisons.slice(0, 14).map((s: any) =>
+                        s.total_schools ? Number((((s.schools_rural || 0) / s.total_schools) * 100).toFixed(1)) : 0
+                      ),
+                      type: 'bar',
+                      marker: { color: '#0D9488' },
+                    },
+                    {
+                      name: 'Urban Schools %',
+                      x: stateComparisons.slice(0, 14).map((s: any) => s.name),
+                      y: stateComparisons.slice(0, 14).map((s: any) =>
+                        s.total_schools ? Number((((s.schools_urban || 0) / s.total_schools) * 100).toFixed(1)) : 0
+                      ),
+                      type: 'bar',
+                      marker: { color: '#64748B' },
+                    },
+                  ]}
+                  layout={{
+                    barmode: 'stack',
+                    autosize: true,
+                    height: 270,
+                    margin: { l: 42, r: 14, t: 10, b: 80 },
+                    paper_bgcolor: 'transparent',
+                    plot_bgcolor: 'transparent',
+                    xaxis: { tickangle: -35, tickfont: { size: 9.5 } },
+                    yaxis: { title: { text: 'Schools (%)', font: { size: 10 } }, range: [0, 105], gridcolor: '#F1F5F9' },
+                    legend: { orientation: 'h', y: 1.12, font: { size: 10 } },
+                  }}
+                  useResizeHandler
+                  style={{ width: '100%', height: '270px' }}
+                  config={PLOT_EXPORT_CONFIG}
+                />
+              </ChartCard>
+            </div>
+          )}
         </div>
       )}
     </div>

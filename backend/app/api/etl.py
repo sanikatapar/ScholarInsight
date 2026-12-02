@@ -147,6 +147,117 @@ def download_cleaned_dataset(
     return FileResponse(abs_path, media_type="text/csv", filename=filename)
 
 
+@router.post("/combine")
+def combine_datasets(
+    payload: Dict[str, Any],
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["Admin"])),
+):
+    """Admin-only Combine / Merge two registered tabular datasets on a canonical join key without altering source files."""
+    left_id = payload.get("left_dataset_id")
+    right_id = payload.get("right_dataset_id")
+    if not left_id or not right_id:
+        raise HTTPException(status_code=400, detail="Both left_dataset_id and right_dataset_id are required.")
+    if int(left_id) == int(right_id):
+        raise HTTPException(status_code=400, detail="Select two distinct datasets to combine.")
+
+    df_left, key_left = _resolve_etl_dataframe(db, dataset_id=int(left_id))
+    df_right, key_right = _resolve_etl_dataframe(db, dataset_id=int(right_id))
+
+    join_key = str(payload.get("join_key") or "state_name").strip()
+    if join_key not in df_left.columns:
+        raise HTTPException(status_code=400, detail=f"Join key '{join_key}' not found in primary dataset '{key_left}'.")
+    right_key = str(payload.get("right_join_key") or join_key).strip()
+    if right_key not in df_right.columns:
+        raise HTTPException(status_code=400, detail=f"Join key '{right_key}' not found in secondary dataset '{key_right}'.")
+
+    how = str(payload.get("how") or "inner").lower()
+    if how not in ("inner", "left", "outer"):
+        how = "inner"
+
+    from scripts.common_normalizer import normalize_state_name
+
+    df_l = df_left.copy()
+    df_r = df_right.copy()
+    if "state" in join_key.lower():
+        df_l["_merge_key"] = df_l[join_key].astype(str).apply(normalize_state_name)
+        df_r["_merge_key"] = df_r[right_key].astype(str).apply(normalize_state_name)
+    else:
+        df_l["_merge_key"] = df_l[join_key].astype(str).str.strip().str.lower()
+        df_r["_merge_key"] = df_r[right_key].astype(str).str.strip().str.lower()
+
+    # Deduplicate right side on merge key to avoid Cartesian blowups unless multiple allowed
+    df_r_clean = df_r.drop_duplicates(subset=["_merge_key"]).copy()
+    merged = df_l.merge(df_r_clean, on="_merge_key", how=how, suffixes=("", f"_{key_right[:14]}"))
+    merged = merged.drop(columns=["_merge_key"])
+
+    if merged.empty:
+        raise HTTPException(status_code=400, detail=f"Merge produced 0 matching rows on key '{join_key}'. Verify key values.")
+
+    output_name = str(payload.get("output_name") or f"Combined {key_left} + {key_right}").strip()
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", output_name.lower()).strip("_")[:48] or "combined_dataset"
+    ts_tag = datetime.datetime.utcnow().strftime("%Y%m%d%H%M%S")
+    combined_key = f"combined_{slug}_{ts_tag}"
+    filename = f"combined_{slug}_{ts_tag}.csv"
+    abs_out = os.path.join(settings.PROCESSED_DATA_DIR, filename)
+    rel_out = os.path.join("data", "processed", filename)
+    merged.to_csv(abs_out, index=False)
+
+    from backend.app.models.db_models import AuditLog
+
+    new_ds = DatasetRegistry(
+        dataset_key=combined_key,
+        title=output_name,
+        source_name=f"ETL Merged ({key_left} ⋈ {key_right} on {join_key})",
+        author=current_user.full_name,
+        license="Combined Analytical Dataset",
+        version="1.0 (Combined)",
+        file_path=rel_out,
+        row_count=int(len(merged)),
+        column_count=int(len(merged.columns)),
+        file_size_bytes=os.path.getsize(abs_out),
+        collection_date="Combined ETL Output",
+        category="ETL Preprocessed",
+        provenance_notes=f"Merged {key_left} ({len(df_l)} rows) + {key_right} ({len(df_r)} rows) via {how} join on '{join_key}'.",
+        quality_summary={
+            "missing_cells": int(merged.isna().sum().sum()),
+            "duplicate_rows": int(merged.duplicated().sum()),
+            "join_key": join_key,
+            "join_type": how,
+        },
+        status="Active",
+        updated_at=datetime.datetime.utcnow(),
+    )
+    db.add(new_ds)
+    db.add(ETLJob(
+        dataset_name=output_name,
+        step_name=f"Combine Datasets ({how} join on {join_key})",
+        transformations_applied=[f"Merged {len(df_l)} × {len(df_r)} rows -> {len(merged)} rows × {len(merged.columns)} cols."],
+        rows_before=int(len(df_l)),
+        rows_after=int(len(merged)),
+        status="SUCCESS",
+    ))
+    db.add(AuditLog(
+        user_email=current_user.email,
+        action="ETL_DATASETS_COMBINED",
+        entity=output_name,
+        details=f"Combined {key_left} and {key_right} on '{join_key}' ({how} join) -> {len(merged)} rows.",
+    ))
+    db.commit()
+    db.refresh(new_ds)
+
+    return {
+        "combined_dataset_id": new_ds.id,
+        "dataset_key": combined_key,
+        "title": output_name,
+        "rows_after": int(len(merged)),
+        "column_count": int(len(merged.columns)),
+        "columns": [str(c) for c in merged.columns],
+        "file_path": rel_out,
+        "sample": merged.head(10).fillna("").to_dict(orient="records"),
+    }
+
+
 @router.get("/jobs")
 def get_etl_jobs(
     db: Session = Depends(get_db),

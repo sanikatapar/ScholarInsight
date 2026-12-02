@@ -226,6 +226,30 @@ class ETLPipeline:
             self.df_transformed = self.df_transformed.drop_duplicates().reset_index(drop=True)
             self.transformations_log.append(f"Removed {dup_count} exact duplicate row(s).")
 
+    def standardize_geo_names(self, columns: List[str] | None = None):
+        """Standardize Indian state/UT names and district formatting cleanly."""
+        from scripts.common_normalizer import normalize_state_name
+
+        candidates = columns or [
+            c for c in self.df_transformed.columns
+            if any(k in str(c).lower() for k in ("state", "statname", "district", "distname"))
+            and not pd.api.types.is_numeric_dtype(self.df_transformed[c])
+        ]
+        for col in candidates:
+            if col not in self.df_transformed.columns:
+                continue
+            low = str(col).lower()
+            if "state" in low or "statname" in low:
+                self.df_transformed[col] = self.df_transformed[col].apply(
+                    lambda v: normalize_state_name(str(v)) if pd.notna(v) and str(v).strip() else v
+                )
+                self.transformations_log.append(f"Standardized canonical Indian State/UT names in '{col}'.")
+            elif "district" in low or "distname" in low:
+                self.df_transformed[col] = self.df_transformed[col].apply(
+                    lambda v: re.sub(r"\s+", " ", str(v)).strip().title() if pd.notna(v) and str(v).strip() else v
+                )
+                self.transformations_log.append(f"Standardized district capitalization and spacing in '{col}'.")
+
     def save_cleaned_output(self, dataset_key: str) -> str:
         """Persist cleaned copy under data/processed/cleaned_*.csv without modifying raw originals."""
         os.makedirs(settings.PROCESSED_DATA_DIR, exist_ok=True)
@@ -254,6 +278,11 @@ class ETLPipeline:
         # 2. Data type conversion (coerce dirty numeric strings etc.)
         if pipeline_config.get("type_conversions"):
             self.convert_data_types(pipeline_config["type_conversions"])
+
+        # 2b. Optional State/District geographic name standardization
+        std_cfg = pipeline_config.get("standardize_names")
+        if std_cfg:
+            self.standardize_geo_names(std_cfg if isinstance(std_cfg, list) else None)
 
         # 3. Invalid-value validation
         check_cols = pipeline_config.get("validate_columns") or list(self.df_transformed.select_dtypes(include=[np.number]).columns)

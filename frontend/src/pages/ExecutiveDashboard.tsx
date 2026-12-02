@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import Plot from 'react-plotly.js';
 import { api } from '@/services/api';
 import { IndiaChoroplethMap } from '@/components/charts/IndiaChoroplethMap';
 import { StateComparisonBarChart, StateComparisonItem } from '@/components/charts/StateComparisonBarChart';
 import { ChartCard } from '@/components/ui/ChartCard';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 
 export const ExecutiveDashboard: React.FC = () => {
   const { selectedState } = useOutletContext<{ selectedState: string }>();
@@ -17,7 +18,12 @@ export const ExecutiveDashboard: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Interactive Global Overview Filters: Vintage, Year, District, Education Level
   const [mapDataset, setMapDataset] = useState<'udise_2025_26' | 'historical_2015_16'>('udise_2025_26');
+  const [selectedYear, setSelectedYear] = useState<string>('2025-26');
+  const [selectedDistrict, setSelectedDistrict] = useState<string>('All');
+  const [educationLevel, setEducationLevel] = useState<'all' | 'school' | 'higher'>('all');
+
   const [mapMetric, setMapMetric] = useState<string>('infrastructure_composite_pct');
   const [stateMetric, setStateMetric] = useState<string>('plfs_literacy_7plus');
   const [selectedDistrictModal, setSelectedDistrictModal] = useState<any>(null);
@@ -28,11 +34,15 @@ export const ExecutiveDashboard: React.FC = () => {
   };
 
   useEffect(() => {
+    setSelectedDistrict('All');
+  }, [selectedState]);
+
+  useEffect(() => {
     setLoading(true);
     setError(null);
     Promise.all([
-      api.getModernOverview(),
-      api.getModernSchoolEducation({ state: selectedState, year: '2025-26', limit: 200 }),
+      api.getModernOverview(selectedYear),
+      api.getModernSchoolEducation({ state: selectedState, year: selectedYear, limit: 800 }),
       api.getHistoricalComparison(),
       api.getStateComparisons(),
       api.getDatasets().catch(() => []),
@@ -75,13 +85,19 @@ export const ExecutiveDashboard: React.FC = () => {
         setError(err.message || 'Unable to load overview data.');
         setLoading(false);
       });
-  }, [selectedState]);
+  }, [selectedState, selectedYear]);
 
   const isAllIndia = selectedState === 'All';
   const schoolNat = overview?.school_education_2025_26;
   const higherNat = overview?.higher_education_2023_24;
   const litEmpNat = overview?.literacy_and_employment_2025;
   const natHist = historicalData?.national_summary;
+
+  const availableDistricts: any[] = useMemo(() => schoolData?.districts || [], [schoolData]);
+  const distObj = useMemo(
+    () => (selectedDistrict !== 'All' ? availableDistricts.find((d: any) => d.district_name === selectedDistrict) : null),
+    [selectedDistrict, availableDistricts]
+  );
 
   const stateMod = !isAllIndia
     ? (overview?.state_summary || []).find(
@@ -99,10 +115,24 @@ export const ExecutiveDashboard: React.FC = () => {
       )
     : null;
 
-  const kpiSchools = stateMod?.total_schools ?? schoolNat?.total_schools ?? 0;
-  const kpiStudents = stateMod?.total_students ?? schoolNat?.total_students ?? 0;
-  const kpiTeachers = stateMod?.total_teachers ?? schoolNat?.total_teachers ?? 0;
-  const kpiPtr = stateMod?.overall_ptr ?? schoolNat?.overall_ptr;
+  // Dynamic KPIs respecting Year, State, District, and Education Level filters
+  const kpiSchools =
+    educationLevel === 'higher'
+      ? higherNat?.total_institutions ?? 0
+      : distObj?.total_schools ?? stateMod?.total_schools ?? schoolNat?.total_schools ?? 0;
+
+  const kpiStudents =
+    educationLevel === 'higher'
+      ? higherNat?.enrolment_total ?? 0
+      : distObj?.total_students ?? stateMod?.total_students ?? schoolNat?.total_students ?? 0;
+
+  const kpiTeachers =
+    educationLevel === 'higher'
+      ? higherNat?.teachers_total ?? 0
+      : distObj?.total_teachers ?? stateMod?.total_teachers ?? schoolNat?.total_teachers ?? 0;
+
+  const kpiPtr = distObj?.overall_ptr ?? stateMod?.overall_ptr ?? schoolNat?.overall_ptr;
+  const kpiDropout = distObj?.dropout_secondary_pct ?? stateMod?.dropout_secondary_pct ?? schoolNat?.dropout_secondary_pct;
   const kpiLiteracy = stateMod?.plfs_literacy_7plus ?? litEmpNat?.literacy_person_7plus;
 
   const literacyDelta =
@@ -119,29 +149,83 @@ export const ExecutiveDashboard: React.FC = () => {
     return num.toLocaleString('en-IN');
   };
 
-  // Meaningful multi-year education trend chart (UDISE+ 2023-24 -> 2024-25 -> 2025-26)
+  // Govt vs Private school & enrolment data for active scope
+  const activeGovtSchools = distObj?.schools_govt ?? stateMod?.schools_govt ?? schoolNat?.schools_govt ?? 0;
+  const activeAidedSchools = stateMod?.schools_govt_aided ?? schoolNat?.schools_govt_aided ?? 0;
+  const activePvtSchools = distObj?.schools_pvt_unaided ?? stateMod?.schools_pvt_unaided ?? schoolNat?.schools_pvt_unaided ?? 0;
+  const activeRuralSchools = stateMod?.schools_rural ?? schoolNat?.schools_rural ?? 0;
+  const activeUrbanSchools = stateMod?.schools_urban ?? schoolNat?.schools_urban ?? 0;
+
+  const activeGovtPct = distObj?.govt_enrolment_pct
+    ?? (stateMod?.total_students ? Number((((stateMod.enrolment_govt || 0) / stateMod.total_students) * 100).toFixed(1))
+    : schoolNat?.total_students ? Number((((schoolNat.enrolment_govt || 0) / schoolNat.total_students) * 100).toFixed(1)) : 0);
+  const activePvtPct = distObj?.pvt_enrolment_pct
+    ?? (stateMod?.total_students ? Number((((stateMod.enrolment_pvt_unaided || 0) / stateMod.total_students) * 100).toFixed(1))
+    : schoolNat?.total_students ? Number((((schoolNat.enrolment_pvt_unaided || 0) / schoolNat.total_students) * 100).toFixed(1)) : 0);
+
   const timeSeries = schoolData?.all_india_time_series || [];
 
   return (
     <div className="space-y-5">
-      {/* Top Section */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Top Section with Integrated Filters */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold text-navy-900 tracking-tight">Overview</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            {isAllIndia
-              ? 'National education indicators across UDISE+ (2025–26), AISHE (2023–24) and PLFS (2025).'
-              : `State education profile for ${selectedState} across UDISE+ (2025–26) and PLFS (2025).`}
+            {distObj
+              ? `District profile: ${distObj.district_name} (${distObj.state_name}) · UDISE+ ${selectedYear}`
+              : isAllIndia
+              ? `National education indicators across UDISE+ (${selectedYear}), AISHE (2023–24) and PLFS (2025).`
+              : `State profile: ${selectedState} across UDISE+ (${selectedYear}) and PLFS (2025).`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Academic Year Filter"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            className="text-xs font-medium bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+          >
+            <option value="2025-26">Year: 2025–26</option>
+            <option value="2024-25">Year: 2024–25</option>
+            <option value="2023-24">Year: 2023–24</option>
+          </select>
+
+          <select
+            aria-label="Education Level Filter"
+            value={educationLevel}
+            onChange={(e) => setEducationLevel(e.target.value as any)}
+            className="text-xs font-medium bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+          >
+            <option value="all">Level: All Education</option>
+            <option value="school">School (UDISE+ K–12)</option>
+            <option value="higher">Higher Ed (AISHE)</option>
+          </select>
+
+          {selectedYear === '2025-26' && availableDistricts.length > 0 && (
+            <select
+              aria-label="Filter Overview by District"
+              value={selectedDistrict}
+              onChange={(e) => setSelectedDistrict(e.target.value)}
+              className="text-xs font-medium bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-700 max-w-[180px] focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+            >
+              <option value="All">All Districts ({availableDistricts.length})</option>
+              {availableDistricts.map((d: any) => (
+                <option key={d.udise_district_code} value={d.district_name}>
+                  {d.district_name}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
             aria-label="Dataset Vintage"
             value={mapDataset}
             onChange={(e) => handleMapDatasetChange(e.target.value as 'udise_2025_26' | 'historical_2015_16')}
-            className="text-xs font-medium bg-white border border-slate-200 rounded-md px-3 py-1.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
+            className="text-xs font-medium bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer"
           >
-            <option value="udise_2025_26">UDISE+ 2025–26 (Latest)</option>
+            <option value="udise_2025_26">UDISE+ 2025–26</option>
             <option value="historical_2015_16">Baseline 2011 / 2015–16</option>
           </select>
         </div>
@@ -151,15 +235,23 @@ export const ExecutiveDashboard: React.FC = () => {
         <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-red-700">{error}</div>
       )}
 
-      {/* 4 Core KPI Indicators */}
-      <div className="bg-white rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+      {/* 5 Core KPI Indicators (Added Secondary Dropout Rate %) */}
+      <div className="bg-white rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
         <div className="p-4">
-          <div className="text-[11px] font-medium text-slate-500">Total Schools</div>
+          <div className="text-[11px] font-medium text-slate-500">
+            {educationLevel === 'higher' ? 'Higher Ed Institutions' : 'Total Schools'}
+          </div>
           <div className="text-xl font-bold text-navy-900 mt-1">
             {loading ? '—' : Number(kpiSchools).toLocaleString('en-IN')}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            {isAllIndia ? `${schoolNat?.total_districts ?? 784} districts · UDISE+ 2025–26` : 'UDISE+ 2025–26'}
+            {educationLevel === 'higher'
+              ? 'AISHE 2023–24 Final'
+              : distObj
+              ? `${distObj.district_name} · ${selectedYear}`
+              : isAllIndia
+              ? `${schoolNat?.total_districts ?? 784} districts · ${selectedYear}`
+              : `UDISE+ ${selectedYear}`}
           </div>
         </div>
 
@@ -169,19 +261,34 @@ export const ExecutiveDashboard: React.FC = () => {
             {loading ? '—' : fmtCount(kpiStudents)}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            {schoolNat?.girls_enrolment_pct && isAllIndia
+            {educationLevel === 'higher'
+              ? `GER ${higherNat?.ger_total ?? 30.0}% · GPI ${higherNat?.gpi_all ?? 1.08}`
+              : schoolNat?.girls_enrolment_pct && isAllIndia && !distObj
               ? `${schoolNat.girls_enrolment_pct}% girls · K–12`
               : 'Foundational to Class 12'}
           </div>
         </div>
 
         <div className="p-4">
-          <div className="text-[11px] font-medium text-slate-500">Total Teachers</div>
+          <div className="text-[11px] font-medium text-slate-500">Total Teachers &amp; PTR</div>
           <div className="text-xl font-bold text-navy-900 mt-1">
             {loading ? '—' : fmtCount(kpiTeachers)}
           </div>
           <div className="text-[11px] text-teal-700 font-medium mt-0.5">
-            {kpiPtr ? `PTR ${kpiPtr} students / teacher` : 'UDISE+ 2025–26'}
+            {kpiPtr ? `PTR ${kpiPtr} students / teacher` : `UDISE+ ${selectedYear}`}
+          </div>
+        </div>
+
+        <div className="p-4">
+          <div className="text-[11px] font-medium text-slate-500">Secondary Dropout Rate</div>
+          <div className="text-xl font-bold text-navy-900 mt-1">
+            {loading ? '—' : kpiDropout !== undefined && kpiDropout !== null ? `${kpiDropout}%` : '—'}
+          </div>
+          <div className="text-[11px] text-amber-700 font-medium mt-0.5">
+            Classes IX–X ·{' '}
+            <Link to="/ml?tab=regression" className="underline hover:text-navy-900">
+              ML Dropout Model
+            </Link>
           </div>
         </div>
 
@@ -260,8 +367,51 @@ export const ExecutiveDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Row 2: Education Infrastructure Trend + Compact Key Findings */}
+      {/* Row 2: Government vs Private School Comparison + National Infrastructure Trend */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-5">
+          <ChartCard
+            title={`Government vs. Private School Mix (${distObj ? distObj.district_name : isAllIndia ? 'All India' : selectedState})`}
+            subtitle={`UDISE+ ${selectedYear} institutional count & enrolment share (%)`}
+            loading={loading}
+            heightClass="h-64"
+            insight={`Government schools represent ${activeGovtPct}% of student enrolment vs. ${activePvtPct}% in Private Unaided institutions${
+              activeRuralSchools + activeUrbanSchools > 0 && !distObj
+                ? ` (${Math.round((activeRuralSchools / (activeRuralSchools + activeUrbanSchools)) * 100)}% rural schools).`
+                : '.'
+            }`}
+          >
+            <Plot
+              data={[
+                {
+                  name: 'Schools Count',
+                  x: ['Government', ...(distObj ? [] : ['Govt-Aided']), 'Private Unaided'],
+                  y: [activeGovtSchools, ...(distObj ? [] : [activeAidedSchools]), activePvtSchools],
+                  type: 'bar',
+                  marker: { color: ['#0F2942', ...(distObj ? [] : ['#0D9488']), '#2563EB'] },
+                  text: [activeGovtSchools, ...(distObj ? [] : [activeAidedSchools]), activePvtSchools].map((v) =>
+                    Number(v).toLocaleString('en-IN')
+                  ),
+                  textposition: 'outside',
+                },
+              ]}
+              layout={{
+                autosize: true,
+                height: 245,
+                margin: { l: 48, r: 16, t: 18, b: 36 },
+                paper_bgcolor: 'transparent',
+                plot_bgcolor: 'transparent',
+                yaxis: { title: { text: 'Number of Schools', font: { size: 10 } }, gridcolor: '#F1F5F9' },
+                xaxis: { tickfont: { size: 10.5 } },
+                showlegend: false,
+              }}
+              useResizeHandler
+              style={{ width: '100%', height: '245px' }}
+              config={PLOT_EXPORT_CONFIG}
+            />
+          </ChartCard>
+        </div>
+
         <div className="lg:col-span-7">
           <ChartCard
             title="National School Infrastructure & Digital Trend (UDISE+ 2023–24 to 2025–26)"
@@ -294,44 +444,36 @@ export const ExecutiveDashboard: React.FC = () => {
                 }}
                 useResizeHandler
                 style={{ width: '100%', height: '245px' }}
-                config={{ displayModeBar: false, responsive: true }}
+                config={PLOT_EXPORT_CONFIG}
               />
             )}
           </ChartCard>
         </div>
+      </div>
 
-        <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-4 sm:p-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
-              <h3 className="text-[13px] font-semibold text-navy-900">Key Findings</h3>
-              <Link to="/analysis" className="text-xs font-medium text-blue-700 hover:underline">
-                Open analysis &rarr;
-              </Link>
-            </div>
-            <ul className="space-y-2.5 text-xs text-slate-600">
-              {(overview?.findings || []).map((f: string, idx: number) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0 mt-1.5" />
-                  <span className="leading-relaxed">{f}</span>
-                </li>
-              ))}
-            </ul>
+      {/* Row 3: Key Analytical Findings */}
+      <div className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between pb-2.5 border-b border-slate-100 gap-2">
+          <h3 className="text-[13px] font-semibold text-navy-900">Key Findings</h3>
+          <div className="flex items-center gap-4 text-xs">
+            {higherNat && litEmpNat && (
+              <span className="hidden md:inline text-[11px] text-slate-500">
+                AISHE HEIs: <strong className="text-navy-900">{higherNat.total_institutions?.toLocaleString('en-IN')}</strong> (GER {higherNat.ger_total}%) · PLFS Graduate UR: <strong className="text-navy-900">{litEmpNat.ur_graduate}%</strong>
+                {datasetsMeta.length > 0 && ` · ${datasetsMeta.length} Verified Datasets`}
+              </span>
+            )}
+            <Link to="/analysis" className="font-medium text-blue-700 hover:underline">
+              Open full analysis &rarr;
+            </Link>
           </div>
-
-          {higherNat && litEmpNat && (
-            <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
-                <span>AISHE HEIs: <strong className="text-navy-900">{higherNat.total_institutions?.toLocaleString('en-IN')}</strong> (GER {higherNat.ger_total}%)</span>
-                <span>PLFS UR (15+): <strong className="text-navy-900">{litEmpNat.ur_all_15plus}%</strong> · Graduate UR: <strong className="text-navy-900">{litEmpNat.ur_graduate}%</strong></span>
-              </div>
-              {datasetsMeta.length > 0 && (
-                <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  <span>Datasets: <strong className="text-navy-900">{datasetsMeta.length}</strong> ({datasetsMeta.reduce((acc, d) => acc + (d.row_count || 0), 0).toLocaleString('en-IN')} indexed records)</span>
-                  <span>Coverage: <strong className="text-navy-900">36 States/UTs · 784 Districts (2025–26)</strong></span>
-                </div>
-              )}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600">
+          {(overview?.findings || []).map((f: string, idx: number) => (
+            <div key={idx} className="flex items-start gap-2 p-2.5 rounded bg-slate-50 border border-slate-100">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0 mt-1.5" />
+              <span className="leading-relaxed">{f}</span>
             </div>
-          )}
+          ))}
         </div>
       </div>
 

@@ -152,5 +152,28 @@
       "Budget allocated & disbursed estimates"
     ],
     "limitations": "Scheme allocation/disbursement baselines represent scheme-level reference parameters for funding simulation."
+  },
+  {
+    "dataset_key": "india_scholarships_myscheme",
+    "name": "All-India Central & State Scholarship Schemes Catalog (MyScheme / Kaggle)",
+    "department": "MyScheme.gov.in (MeitY) — Central Ministries & 35 State/UT Welfare Departments",
+    "reference_period": "Academic Year 2025-26 Snapshot (Imported from Kaggle structured_govt_schemes_converted.csv)",
+    "publication_year": "2026",
+    "download_date": "2026-12-03",
+    "source_url": "https://www.kaggle.com/datasets/suyashbaoney/indian-government-schemes-data",
+    "granularity": "630 Filtered Student Scholarship/Fellowship/Stipend Schemes (139 Central + 491 State/UT across 35 States/UTs)",
+    "record_counts": {
+      "source_rows_total": 3534,
+      "filtered_scholarship_rows": 630,
+      "combined_total_schemes": 638
+    },
+    "status": "Active Reference",
+    "key_indicators": [
+      "Central vs State/UT scheme scope & domicile mapping",
+      "Beneficiary category & gender eligibility rules",
+      "Parsed annual income caps, academic % cutoffs & benefit summaries",
+      "Required document checklists & official portal URLs"
+    ],
+    "limitations": "Filtered strictly from multi-sector welfare schemes to student financial aid, freeships, fellowships, and educational stipends. Variable fee reimbursement schemes retain verbatim benefit text without fabricated INR grant or budget numbers."
   }
 ]

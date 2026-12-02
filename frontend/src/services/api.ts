@@ -119,6 +119,8 @@ export const api = {
   },
   runETL: (config: any) =>
     apiFetch('/etl/run', { method: 'POST', body: JSON.stringify(config) }),
+  combineETLDatasets: (payload: { left_dataset_id: number; right_dataset_id: number; join_key: string; right_join_key?: string; how?: string; output_name?: string }) =>
+    apiFetch('/etl/combine', { method: 'POST', body: JSON.stringify(payload) }),
   getETLJobs: () => apiFetch('/etl/jobs'),
   getCleanedEtlUrl: (datasetKey: string = 'udise_2025_26') =>
     `${API_BASE}/etl/download-cleaned?dataset_key=${encodeURIComponent(datasetKey)}`,
@@ -177,8 +179,23 @@ export const api = {
     }),
 
   // Scholarships & Eligibility
-  getScholarships: (category: string = 'All', ministry: string = 'All') =>
-    apiFetch(`/scholarships?category=${category}&ministry=${ministry}`),
+  getScholarships: (
+    category: string = 'All',
+    ministry: string = 'All',
+    scope: string = 'All',
+    state: string = 'All',
+    search: string = ''
+  ) => {
+    const q = new URLSearchParams();
+    if (category && category !== 'All') q.set('category', category);
+    if (ministry && ministry !== 'All') q.set('ministry', ministry);
+    if (scope && scope !== 'All') q.set('scope', scope);
+    if (state && state !== 'All') q.set('state', state);
+    if (search.trim()) q.set('search', search.trim());
+    const qs = q.toString();
+    return apiFetch(`/scholarships${qs ? `?${qs}` : ''}`);
+  },
+  getScholarshipMonitoring: () => apiFetch('/scholarships/monitoring'),
   getScholarshipDetails: (id: number) => apiFetch(`/scholarships/${id}`),
   getEligibilityRules: () => apiFetch('/eligibility/rules'),
   saveEligibilityRule: (rule: any) =>
@@ -207,11 +224,17 @@ export const api = {
   toggleUserStatus: (id: number) =>
     apiFetch(`/users/${id}/toggle-status`, { method: 'PATCH' }),
 
-  // System Monitoring & Platform Settings (Admin Only)
+  // System Monitoring, Platform Settings & Backups (Admin Only)
   getSystemInfo: () => apiFetch('/admin/system-info'),
   getSystemSettings: () => apiFetch('/admin/settings'),
   updateSystemSettings: (updates: Record<string, string>) =>
     apiFetch('/admin/settings', { method: 'PUT', body: JSON.stringify(updates) }),
+  getBackups: () => apiFetch('/admin/backups'),
+  createBackup: () => apiFetch('/admin/backups/create', { method: 'POST' }),
+  restoreBackup: (filename: string) =>
+    apiFetch(`/admin/backups/${encodeURIComponent(filename)}/restore`, { method: 'POST' }),
+  getBackupDownloadUrl: (filename: string) =>
+    `${API_BASE}/admin/backups/${encodeURIComponent(filename)}/download`,
 
   // Downloads (Auth-aware endpoints)
   getExcelReportUrl: (state: string = 'All') => `${API_BASE}/reports/excel?state=${encodeURIComponent(state)}`,
@@ -224,7 +247,8 @@ export const api = {
   downloadFile: (url: string, fallbackFilename: string) => downloadWithAuth(url, fallbackFilename),
 
   // Modern Official Datasets (UDISE+ 2023-26, AISHE 2023-24, PLFS 2025, NCP Pop 2011-2036)
-  getModernOverview: () => apiFetch('/modern/overview'),
+  getModernOverview: (year: string = '2025-26') =>
+    apiFetch(`/modern/overview?year=${encodeURIComponent(year)}`),
   getModernSchoolEducation: (params?: { state?: string; year?: string; search?: string; limit?: number }) => {
     const q = new URLSearchParams();
     if (params?.state) q.set('state', params.state);

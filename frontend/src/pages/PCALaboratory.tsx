@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import Plot from 'react-plotly.js';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { api } from '@/services/api';
 import { ChartCard } from '@/components/ui/ChartCard';
 import { getFeatureLabel } from '@/utils/featureLabels';
@@ -186,7 +187,7 @@ export const PCALaboratory: React.FC<PCALaboratoryProps> = ({ mode = 'clustering
                   }}
                   useResizeHandler
                   style={{ width: '100%', height: '300px' }}
-                  config={{ displayModeBar: false, responsive: true }}
+                  config={PLOT_EXPORT_CONFIG}
                 />
               </ChartCard>
             </div>
@@ -222,7 +223,7 @@ export const PCALaboratory: React.FC<PCALaboratoryProps> = ({ mode = 'clustering
                     }}
                     useResizeHandler
                     style={{ width: '100%', height: '300px' }}
-                    config={{ displayModeBar: false, responsive: true }}
+                    config={PLOT_EXPORT_CONFIG}
                   />
                 )}
               </ChartCard>
@@ -263,7 +264,7 @@ export const PCALaboratory: React.FC<PCALaboratoryProps> = ({ mode = 'clustering
                 }}
                 useResizeHandler
                 style={{ width: '100%', height: '220px' }}
-                config={{ displayModeBar: false, responsive: true }}
+                config={PLOT_EXPORT_CONFIG}
               />
             </ChartCard>
           )}
@@ -364,7 +365,7 @@ export const PCALaboratory: React.FC<PCALaboratoryProps> = ({ mode = 'clustering
                 }}
                 useResizeHandler
                 style={{ width: '100%', height: '300px' }}
-                config={{ displayModeBar: false, responsive: true }}
+                config={PLOT_EXPORT_CONFIG}
               />
             </ChartCard>
           </div>
@@ -390,7 +391,7 @@ export const PCALaboratory: React.FC<PCALaboratoryProps> = ({ mode = 'clustering
                 }}
                 useResizeHandler
                 style={{ width: '100%', height: '200px' }}
-                config={{ displayModeBar: false, responsive: true }}
+                config={PLOT_EXPORT_CONFIG}
               />
             </ChartCard>
 
@@ -424,7 +425,7 @@ export const PCALaboratory: React.FC<PCALaboratoryProps> = ({ mode = 'clustering
                 }}
                 useResizeHandler
                 style={{ width: '100%', height: '200px' }}
-                config={{ displayModeBar: false, responsive: true }}
+                config={PLOT_EXPORT_CONFIG}
               />
             </ChartCard>
           </div>

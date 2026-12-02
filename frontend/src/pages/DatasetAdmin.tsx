@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@/services/api';
-import { Upload, RefreshCw, Trash2, Eye, CheckCircle2, AlertTriangle, X, Sliders, Download, ExternalLink } from 'lucide-react';
+import { Upload, RefreshCw, Trash2, Eye, CheckCircle2, AlertTriangle, X, Sliders, Download, ExternalLink, GitMerge } from 'lucide-react';
 
 export const DatasetAdmin: React.FC = () => {
   const [datasets, setDatasets] = useState<any[]>([]);
@@ -35,8 +35,21 @@ export const DatasetAdmin: React.FC = () => {
   const [etlImputeStrategy, setEtlImputeStrategy] = useState<string>('median');
   const [etlOutlierMethod, setEtlOutlierMethod] = useState<string>('iqr_clip');
   const [etlScaleType, setEtlScaleType] = useState<string>('standard');
+  const [etlStandardizeNames, setEtlStandardizeNames] = useState<boolean>(true);
+  const [etlConvertCol, setEtlConvertCol] = useState<string>('');
+  const [etlConvertType, setEtlConvertType] = useState<string>('numeric');
   const [etlRunning, setEtlRunning] = useState<boolean>(false);
   const [etlResult, setEtlResult] = useState<any>(null);
+
+  // Combine Datasets Modal State
+  const [showCombineModal, setShowCombineModal] = useState<boolean>(false);
+  const [combineLeftId, setCombineLeftId] = useState<number>(0);
+  const [combineRightId, setCombineRightId] = useState<number>(0);
+  const [combineJoinKey, setCombineJoinKey] = useState<string>('state_name');
+  const [combineHow, setCombineHow] = useState<string>('inner');
+  const [combineOutputName, setCombineOutputName] = useState<string>('Combined State Analytics');
+  const [combining, setCombining] = useState<boolean>(false);
+  const [combineResult, setCombineResult] = useState<any>(null);
 
   useEffect(() => {
     loadDatasets();
@@ -174,6 +187,7 @@ export const DatasetAdmin: React.FC = () => {
     setEtlDataset(ds);
     setEtlResult(null);
     setEtlPreview(null);
+    setEtlConvertCol('');
     setError(null);
     try {
       const prev = await api.previewETL(ds.dataset_key, ds.id);
@@ -195,6 +209,8 @@ export const DatasetAdmin: React.FC = () => {
         dataset_id: etlDataset.id,
         dataset_name: etlDataset.dataset_key,
         remove_duplicates: true,
+        standardize_names: etlStandardizeNames,
+        type_conversions: etlConvertCol ? { [etlConvertCol]: etlConvertType } : undefined,
         imputation: numCols.length ? [{ columns: numCols, strategy: etlImputeStrategy }] : [],
         outliers: numCols.length ? [{ columns: numCols, method: etlOutlierMethod, threshold: 1.5 }] : [],
         encoding: catCols.length ? { columns: catCols, method: 'frequency' } : undefined,
@@ -205,10 +221,46 @@ export const DatasetAdmin: React.FC = () => {
       setStatusMessage(
         `ETL completed for '${etlDataset.title}': ${res.rows_before} -> ${res.rows_after} rows, ${res.missing_imputed_count} imputed, ${res.outliers_handled_count} outliers clipped.`
       );
+      loadDatasets();
     } catch (err: any) {
       setError(err.message || 'ETL execution failed.');
     } finally {
       setEtlRunning(false);
+    }
+  };
+
+  const tabularDatasets = datasets.filter((d) => /\.(csv|xlsx|xls)$/i.test(String(d.file_path || '')));
+
+  const openCombineModal = () => {
+    setCombineResult(null);
+    setError(null);
+    if (tabularDatasets.length >= 2) {
+      setCombineLeftId(tabularDatasets[0].id);
+      setCombineRightId(tabularDatasets[1].id);
+    }
+    setShowCombineModal(true);
+  };
+
+  const handleCombineDatasets = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!combineLeftId || !combineRightId) return;
+    setCombining(true);
+    setError(null);
+    try {
+      const res = await api.combineETLDatasets({
+        left_dataset_id: combineLeftId,
+        right_dataset_id: combineRightId,
+        join_key: combineJoinKey,
+        how: combineHow,
+        output_name: combineOutputName,
+      });
+      setCombineResult(res);
+      setStatusMessage(`Combined '${res.title}' (${res.rows_after} rows × ${res.column_count} cols).`);
+      loadDatasets();
+    } catch (err: any) {
+      setError(err.message || 'Dataset merge failed.');
+    } finally {
+      setCombining(false);
     }
   };
 
@@ -218,13 +270,22 @@ export const DatasetAdmin: React.FC = () => {
         <span className="text-xs text-slate-500">
           <strong className="text-navy-900">{datasets.length}</strong> registered datasets
         </span>
-        <button
-          onClick={openNewUpload}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 cursor-pointer"
-        >
-          <Upload className="w-3.5 h-3.5" />
-          <span>Upload Dataset</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={openCombineModal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-navy-900 bg-white border border-slate-300 hover:bg-slate-50 cursor-pointer"
+          >
+            <GitMerge className="w-3.5 h-3.5 text-teal-700" />
+            <span>Combine Datasets</span>
+          </button>
+          <button
+            onClick={openNewUpload}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Upload Dataset</span>
+          </button>
+        </div>
       </div>
 
       {statusMessage && (
@@ -599,6 +660,35 @@ export const DatasetAdmin: React.FC = () => {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-1">
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">Convert Column Type (Optional)</label>
+                  <select value={etlConvertCol} onChange={(e) => setEtlConvertCol(e.target.value)} className="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+                    <option value="">None</option>
+                    {(etlPreview?.columns || []).map((c: string) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">Target Data Type</label>
+                  <select value={etlConvertType} onChange={(e) => setEtlConvertType(e.target.value)} disabled={!etlConvertCol} className="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white disabled:opacity-50">
+                    <option value="numeric">Numeric / Float</option>
+                    <option value="integer">Integer</option>
+                    <option value="string">String / Text</option>
+                  </select>
+                </div>
+                <label className="flex items-center gap-2 py-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={etlStandardizeNames}
+                    onChange={(e) => setEtlStandardizeNames(e.target.checked)}
+                    className="w-4 h-4 accent-blue-700 rounded"
+                  />
+                  <span className="font-medium text-slate-700">Standardize State/District Names</span>
+                </label>
+              </div>
+
               {etlResult && (
                 <div className="space-y-3 border-t border-slate-200 pt-3">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-emerald-50/60 p-3 rounded border border-emerald-200">
@@ -716,6 +806,85 @@ export const DatasetAdmin: React.FC = () => {
                 Delete
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Combine / Merge Datasets Modal */}
+      {showCombineModal && (
+        <div className="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg border border-slate-200 max-w-lg w-full p-5 shadow-lg space-y-4 text-xs">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-bold text-navy-900">Combine / Merge Datasets (ETL)</h3>
+                <p className="text-[11px] text-slate-500">Join two registered CSV/Excel datasets cleanly without modifying originals.</p>
+              </div>
+              <button onClick={() => setShowCombineModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {error && <div className="p-2.5 rounded bg-red-50 border border-red-200 text-red-700">{error}</div>}
+
+            <form onSubmit={handleCombineDatasets} className="space-y-3">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Primary Dataset (Left)</label>
+                <select value={combineLeftId} onChange={(e) => setCombineLeftId(Number(e.target.value))} className="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+                  {tabularDatasets.map((d) => (
+                    <option key={d.id} value={d.id}>{d.title} ({d.row_count} rows)</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Secondary Dataset (Right)</label>
+                <select value={combineRightId} onChange={(e) => setCombineRightId(Number(e.target.value))} className="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+                  {tabularDatasets.map((d) => (
+                    <option key={d.id} value={d.id}>{d.title} ({d.row_count} rows)</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Join Key Column</label>
+                  <input type="text" value={combineJoinKey} onChange={(e) => setCombineJoinKey(e.target.value)} className="w-full border border-slate-300 rounded px-2.5 py-1.5" required />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Join Type</label>
+                  <select value={combineHow} onChange={(e) => setCombineHow(e.target.value)} className="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+                    <option value="inner">Inner Join (Matched Only)</option>
+                    <option value="left">Left Join (Keep All Left)</option>
+                    <option value="outer">Outer Join (Union Keys)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Merged Output Title</label>
+                <input type="text" value={combineOutputName} onChange={(e) => setCombineOutputName(e.target.value)} className="w-full border border-slate-300 rounded px-2.5 py-1.5" required />
+              </div>
+
+              {combineResult && (
+                <div className="p-2.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-1">
+                  <div><b>Merged:</b> {combineResult.title} ({combineResult.rows_after} rows × {combineResult.column_count} cols)</div>
+                  <Link
+                    to={`/explore?tab=custom:${combineResult.combined_dataset_id}`}
+                    onClick={() => setShowCombineModal(false)}
+                    className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
+                  >
+                    <span>Explore Merged Dataset</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onClick={() => setShowCombineModal(false)} className="px-3 py-1.5 rounded text-slate-600 hover:bg-slate-100 cursor-pointer">
+                  Close
+                </button>
+                <button type="submit" disabled={combining} className="px-4 py-1.5 rounded font-semibold text-white bg-navy-900 hover:bg-navy-800 disabled:opacity-50 cursor-pointer">
+                  {combining ? 'Merging...' : 'Merge Datasets'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

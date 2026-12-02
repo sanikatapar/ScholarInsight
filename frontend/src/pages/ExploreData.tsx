@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Plot from 'react-plotly.js';
+import { PLOT_EXPORT_CONFIG } from '@/utils/plotlyConfig';
 import { Info, Search } from 'lucide-react';
 import { api } from '@/services/api';
 import { ChartCard } from '@/components/ui/ChartCard';
@@ -123,7 +124,7 @@ const RegisteredDatasetExplorer: React.FC<{ datasetId: number }> = ({ datasetId 
             }}
             useResizeHandler
             style={{ width: '100%', height: '240px' }}
-            config={{ displayModeBar: false, responsive: true }}
+            config={PLOT_EXPORT_CONFIG}
           />
         </ChartCard>
       )}
