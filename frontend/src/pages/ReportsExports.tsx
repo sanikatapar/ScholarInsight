@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { api } from '@/services/api';
 import { FileSpreadsheet, FileText, Download, Database, Eye, X, Loader2, Cpu, Sliders, AlertCircle } from 'lucide-react';
 
@@ -14,6 +15,8 @@ interface ReportSpec {
 }
 
 export const ReportsExports: React.FC = () => {
+  const outletCtx = useOutletContext<{ selectedState: string } | null>();
+  const selectedState = outletCtx?.selectedState || 'All';
   const [snapshotDate, setSnapshotDate] = useState<string>('2026-04-01');
   const [overview, setOverview] = useState<any>(null);
   const [previewReport, setPreviewReport] = useState<ReportSpec | null>(null);
@@ -42,6 +45,8 @@ export const ReportsExports: React.FC = () => {
     });
   }, []);
 
+  const stateSuffix = selectedState && selectedState !== 'All' ? `_${selectedState.replace(/[^a-zA-Z0-9]+/g, '_')}` : '';
+
   const reports: ReportSpec[] = [
     {
       id: 'pdf',
@@ -49,8 +54,8 @@ export const ReportsExports: React.FC = () => {
       type: 'PDF',
       datasetUsed: 'All Official Datasets (National & District KPIs + ML + Limitations)',
       details: 'Executive KPI benchmarks, district vulnerability rankings, ML evaluation metrics & methodological limitations',
-      url: api.getPdfReportUrl(),
-      filename: 'SCHOLARINSIGHT_Executive_Audit_Report.pdf',
+      url: api.getPdfReportUrl(selectedState),
+      filename: `SCHOLARINSIGHT_Executive_Audit_Report${stateSuffix}.pdf`,
       icon: FileText,
     },
     {
@@ -59,8 +64,8 @@ export const ReportsExports: React.FC = () => {
       type: 'XLSX',
       datasetUsed: 'UDISE+ 2025–26, AISHE 2023–24, PLFS 2025, Baseline & ML',
       details: '6-sheet Excel workbook covering executive overview, districts, NSP schemes, AISHE higher ed & ML evaluations',
-      url: api.getExcelReportUrl(),
-      filename: 'SCHOLARINSIGHT_National_Report_2026.xlsx',
+      url: api.getExcelReportUrl(selectedState),
+      filename: `SCHOLARINSIGHT_National_Report_2026${stateSuffix}.xlsx`,
       icon: FileSpreadsheet,
     },
     {
@@ -69,8 +74,8 @@ export const ReportsExports: React.FC = () => {
       type: 'CSV',
       datasetUsed: 'UDISE+ 2025–26 (784 Districts)',
       details: 'District school infrastructure, digital readiness, PTR, secondary dropout rates & PGI-D scores',
-      url: api.getCsvDataUrl('udise_2025_26'),
-      filename: 'SCHOLARINSIGHT_UDISE_2025_26_Districts.csv',
+      url: api.getCsvDataUrl('udise_2025_26', selectedState),
+      filename: `SCHOLARINSIGHT_UDISE_2025_26_Districts${stateSuffix}.csv`,
       icon: Database,
     },
     {
@@ -79,8 +84,8 @@ export const ReportsExports: React.FC = () => {
       type: 'CSV',
       datasetUsed: 'Census 2011 & U-DISE 2015–16 (680 Districts)',
       details: 'Baseline literacy, school facilities, cluster tiers & outlier flags',
-      url: api.getCsvDataUrl('historical_2015_16'),
-      filename: 'SCHOLARINSIGHT_Historical_Districts_Cleaned.csv',
+      url: api.getCsvDataUrl('historical_2015_16', selectedState),
+      filename: `SCHOLARINSIGHT_Historical_Districts_Cleaned${stateSuffix}.csv`,
       icon: Database,
     },
     {
@@ -134,11 +139,11 @@ export const ReportsExports: React.FC = () => {
     try {
       if (report.id === 'csv_hist') {
         setPreviewMode('table');
-        const rows = await api.getDistricts({ limit: 8 });
+        const rows = await api.getDistricts({ state: selectedState, limit: 8 });
         setPreviewRows(rows || []);
       } else if (report.id === 'csv_modern' || report.id === 'xlsx') {
         setPreviewMode('table');
-        const res = await api.getModernSchoolEducation({ limit: 8 });
+        const res = await api.getModernSchoolEducation({ state: selectedState, limit: 8 });
         setPreviewRows(res?.districts || []);
       } else if (report.id === 'ml_csv') {
         setPreviewMode('ml');
@@ -166,11 +171,16 @@ export const ReportsExports: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold text-navy-900">Reports</h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Preview and export verified analytical tables, ML evaluations, funding simulations, multi-sheet workbooks, and summary PDFs
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold text-navy-900">Reports</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Preview and export verified analytical tables, ML evaluations, funding simulations, multi-sheet workbooks, and summary PDFs
+          </p>
+        </div>
+        <div className="text-xs bg-white border border-slate-200 rounded-md px-3 py-1.5 text-slate-600">
+          Applied Scope: <span className="font-semibold text-navy-900">{selectedState === 'All' ? 'All India' : selectedState}</span>
+        </div>
       </div>
 
       {downloadError && (

@@ -10,7 +10,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score, f1_score,
+    accuracy_score, precision_score, recall_score, f1_score, roc_auc_score,
     confusion_matrix, mean_absolute_error, mean_squared_error, r2_score
 )
 from sklearn.linear_model import LogisticRegression, LinearRegression, Ridge
@@ -370,12 +370,21 @@ class MLEngine:
             cv_folds = min(5, max(2, int(np.bincount(y_train.astype(int)).min()))) if len(np.unique(y_train)) > 1 else 2
             cv_scores = cross_val_score(pipeline, X_train, y_train, cv=cv_folds, scoring="accuracy")
 
+            roc_auc = None
+            if len(np.unique(y_test)) == 2 and hasattr(pipeline, "predict_proba"):
+                try:
+                    y_test_prob = pipeline.predict_proba(X_test)[:, 1]
+                    roc_auc = round(float(roc_auc_score(y_test, y_test_prob)), 4)
+                except Exception:
+                    roc_auc = None
+
             metrics = {
                 "accuracy": round(float(test_acc), 4),
                 "train_accuracy": round(float(train_acc), 4),
                 "precision": round(float(prec), 4),
                 "recall": round(float(rec), 4),
                 "f1_score": round(float(f1), 4),
+                "roc_auc": roc_auc,
                 "cv_mean": round(float(cv_scores.mean()), 4),
                 "cv_std": round(float(cv_scores.std()), 4),
                 "n_train": n_train,

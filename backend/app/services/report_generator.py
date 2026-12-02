@@ -26,9 +26,17 @@ from backend.app.models.db_models import (
 
 class ReportGenerator:
     @staticmethod
-    def generate_excel_summary(db: Session) -> io.BytesIO:
+    def _normalize_scope(state: str = "All"):
+        if state and state.strip().lower() not in ("all", "all india", ""):
+            return state.strip()
+        return None
+
+    @staticmethod
+    def generate_excel_summary(db: Session, state: str = "All") -> io.BytesIO:
         """Generate comprehensive multi-tab Excel workbook with formatted sheets."""
         wb = Workbook()
+        scope_state = ReportGenerator._normalize_scope(state)
+        scope_label = scope_state or "All India"
         
         # Styles (Deep Navy & Slate palette)
         header_fill = PatternFill(start_color="1E3A5F", end_color="1E3A5F", fill_type="solid")
@@ -47,23 +55,37 @@ class ReportGenerator:
         ws1.title = "Executive Summary"
         ws1.append(["SCHOLARINSIGHT: Indian Education & Scholarship Analytics Report"])
         ws1.cell(row=1, column=1).font = title_font
-        ws1.append([f"Report Generated: {datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')} | Sources: UDISE+ 2025-26, AISHE 2023-24, PLFS 2025, Census 2011 & U-DISE 2015-16 Baseline"])
+        ws1.append([f"Applied Scope: {scope_label} | Generated: {datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')} | Sources: UDISE+ 2025-26, AISHE 2023-24, PLFS 2025, Census 2011 & U-DISE 2015-16"])
         ws1.append([])
 
-        districts = db.query(District).all()
-        udise_26 = db.query(UdiseDistrict2025).all()
-        udise_ind = db.query(UdiseStateStat).filter(UdiseStateStat.year == "2025-26", UdiseStateStat.is_all_india == True).first()
-        aishe_ind = db.query(AisheStateStat).filter(AisheStateStat.state_name == "All India").first()
-        aishe_states = db.query(AisheStateStat).all()
-        plfs_ind = db.query(PlfsLiteracy2025).filter(PlfsLiteracy2025.state_name == "All India", PlfsLiteracy2025.sector == "rural+urban").first()
+        districts_q = db.query(District)
+        udise_q = db.query(UdiseDistrict2025)
+        aishe_q = db.query(AisheStateStat)
+        anomaly_q = db.query(AnomalyRecord)
+        if scope_state:
+            districts_q = districts_q.filter(District.state_name == scope_state)
+            udise_q = udise_q.filter(UdiseDistrict2025.state_name == scope_state)
+            aishe_q = aishe_q.filter(AisheStateStat.state_name == scope_state)
+            anomaly_q = anomaly_q.filter(AnomalyRecord.state_name == scope_state)
+
+        districts = districts_q.all()
+        udise_26 = udise_q.all()
+        udise_ind = (
+            db.query(UdiseStateStat).filter(UdiseStateStat.year == "2025-26", UdiseStateStat.state_name == scope_state).first()
+            if scope_state
+            else db.query(UdiseStateStat).filter(UdiseStateStat.year == "2025-26", UdiseStateStat.is_all_india == True).first()
+        )
+        aishe_ind = db.query(AisheStateStat).filter(AisheStateStat.state_name == scope_label).first()
+        aishe_states = aishe_q.all()
+        plfs_ind = db.query(PlfsLiteracy2025).filter(PlfsLiteracy2025.state_name == scope_label, PlfsLiteracy2025.sector == "rural+urban").first()
         plfs_grad = db.query(PlfsEducationEmployment2025).filter(
-            PlfsEducationEmployment2025.state_name == "All India",
+            PlfsEducationEmployment2025.state_name == scope_label,
             PlfsEducationEmployment2025.sector == "rural+urban",
             PlfsEducationEmployment2025.gender == "person",
             PlfsEducationEmployment2025.education_level == "graduate"
         ).first()
         schemes = db.query(ScholarshipScheme).all()
-        anomalies = db.query(AnomalyRecord).all()
+        anomalies = anomaly_q.all()
 
         total_pop = sum(d.population for d in districts if d.population is not None)
         lit_vals = [d.overall_literacy for d in districts if d.overall_literacy is not None and d.overall_literacy > 0]
@@ -221,8 +243,10 @@ class ReportGenerator:
         return output
 
     @staticmethod
-    def generate_pdf_report(db: Session) -> io.BytesIO:
+    def generate_pdf_report(db: Session, state: str = "All") -> io.BytesIO:
         """Generate high-resolution executive policy and audit report in PDF format."""
+        scope_state = ReportGenerator._normalize_scope(state)
+        scope_label = scope_state or "All India"
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
             buffer,
@@ -282,8 +306,8 @@ class ReportGenerator:
 
         # Header Title
         elements.append(Paragraph("SCHOLARINSIGHT", title_style))
-        elements.append(Paragraph("Indian Education & Scholarship Analytics Summary Report", subtitle_style))
-        elements.append(Paragraph(f"Generated: {datetime.date.today().strftime('%B %d, %Y')} | Official Sources: UDISE+ 2025-26, AISHE 2023-24, PLFS 2025 & Census/U-DISE Baselines", subtitle_style))
+        elements.append(Paragraph(f"Indian Education &amp; Scholarship Analytics Summary Report — Scope: {scope_label}", subtitle_style))
+        elements.append(Paragraph(f"Generated: {datetime.date.today().strftime('%B %d, %Y')} | Official Sources: UDISE+ 2025-26, AISHE 2023-24, PLFS 2025 &amp; Census/U-DISE Baselines", subtitle_style))
         elements.append(Spacer(1, 10))
         elements.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#1E3A5F"), spaceAfter=15))
 
@@ -298,13 +322,17 @@ class ReportGenerator:
         elements.append(Spacer(1, 12))
 
         # KPI Table
-        districts = db.query(District).all()
-        udise_26_count = db.query(UdiseDistrict2025).count()
-        udise_ind = db.query(UdiseStateStat).filter(UdiseStateStat.year == "2025-26", UdiseStateStat.is_all_india == True).first()
-        aishe_ind = db.query(AisheStateStat).filter(AisheStateStat.state_name == "All India").first()
-        plfs_ind = db.query(PlfsLiteracy2025).filter(PlfsLiteracy2025.state_name == "All India", PlfsLiteracy2025.sector == "rural+urban").first()
+        districts = db.query(District).filter(District.state_name == scope_state).all() if scope_state else db.query(District).all()
+        udise_26_count = db.query(UdiseDistrict2025).filter(UdiseDistrict2025.state_name == scope_state).count() if scope_state else db.query(UdiseDistrict2025).count()
+        udise_ind = (
+            db.query(UdiseStateStat).filter(UdiseStateStat.year == "2025-26", UdiseStateStat.state_name == scope_state).first()
+            if scope_state
+            else db.query(UdiseStateStat).filter(UdiseStateStat.year == "2025-26", UdiseStateStat.is_all_india == True).first()
+        )
+        aishe_ind = db.query(AisheStateStat).filter(AisheStateStat.state_name == scope_label).first()
+        plfs_ind = db.query(PlfsLiteracy2025).filter(PlfsLiteracy2025.state_name == scope_label, PlfsLiteracy2025.sector == "rural+urban").first()
         schemes = db.query(ScholarshipScheme).all()
-        anomalies = db.query(AnomalyRecord).all()
+        anomalies = db.query(AnomalyRecord).filter(AnomalyRecord.state_name == scope_state).all() if scope_state else db.query(AnomalyRecord).all()
 
         total_pop = sum(d.population for d in districts if d.population is not None)
         lit_vals = [d.overall_literacy for d in districts if d.overall_literacy is not None and d.overall_literacy > 0]

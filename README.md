@@ -144,3 +144,12 @@ When `frontend/dist` is built, `http://127.0.0.1:8000` serves both the SPA and `
 - Funding Simulator beneficiary estimates rely on demographic proxies derived from Census population and household income estimates rather than live Ministry DBT beneficiary disbursement logs.
 - ML feature importance and Pearson correlation metrics quantify statistical predictive importance / linear association only and do not imply causal proof.
 - Scholarship eligibility checks are advisory pre-screenings; official scheme portals handle submission and verification.
+
+---
+
+## 12. Future Scope
+
+- Automated API connectors for annual UDISE+, AISHE, and PLFS microdata releases as new academic cycles publish.
+- Direct NSP / PFMS scholarship disbursement reconciliation feeds (replacing demographic funding demand proxies where official district disbursement logs become public).
+- Longitudinal district panel modeling combining matched multi-year UDISE+ (2023–24 to 2025–26+) cohorts once harmonized district codes stabilize across state reorganizations.
+- Multi-language accessibility and automated scheduled email/digest delivery for state nodal officers.

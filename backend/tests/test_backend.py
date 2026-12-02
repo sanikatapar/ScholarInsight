@@ -742,5 +742,68 @@ def test_gradient_boosting_schema_guard_last_admin_and_upload_etl_explore_flow(d
         client.delete(f"/api/datasets/{up_id}", headers=ad_hdr)
 
 
+def test_roc_auc_etl_type_conversion_and_scoped_reports():
+    import io
+    import pandas as pd
+    from openpyxl import load_workbook
+    from fastapi.testclient import TestClient
+    from backend.app.main import app
+    from backend.app.services.etl_pipeline import ETLPipeline
+
+    # 1. ETL type_conversions on dirty numeric strings
+    dirty_df = pd.DataFrame({
+        "state_name": ["Kerala", "Bihar"],
+        "score_str": ["95.2%", "1,250 "],
+    })
+    etl = ETLPipeline(dirty_df)
+    res = etl.run_pipeline({
+        "dataset_name": "unit_type_check",
+        "remove_duplicates": True,
+        "type_conversions": {"score_str": "numeric"},
+    })
+    assert abs(float(etl.df_transformed["score_str"].iloc[0]) - 95.2) < 1e-6
+    assert abs(float(etl.df_transformed["score_str"].iloc[1]) - 1250.0) < 1e-6
+    assert res["profile_after"]["total_nulls"] == 0
+
+    client = TestClient(app)
+    a_tok = client.post("/api/auth/login", json={"email": "analyst@scholarinsight.gov.in", "password": "Analyst@2026"}).json()["access_token"]
+    a_hdr = {"Authorization": f"Bearer {a_tok}"}
+
+    # 2. Binary classification returns ROC-AUC
+    r_cls = client.post(
+        "/api/ml/train",
+        json={
+            "task_type": "classification",
+            "algorithm": "LogisticRegression",
+            "target_variable": "is_digital_priority",
+            "feature_variables": ["overall_ptr", "govt_school_pct", "dropout_secondary_pct", "library_pct", "playground_pct"],
+            "dataset": "udise_2025_26",
+        },
+        headers=a_hdr,
+    )
+    assert r_cls.status_code == 200
+    cls_metrics = r_cls.json()["metrics"]
+    assert cls_metrics.get("roc_auc") is not None
+    assert 0.0 <= float(cls_metrics["roc_auc"]) <= 1.0
+
+    # 3. State-scoped CSV, Excel & PDF exports
+    r_csv = client.get("/api/reports/csv?dataset=udise_2025_26&state=Maharashtra", headers=a_hdr)
+    assert r_csv.status_code == 200
+    assert "Maharashtra" in r_csv.text
+    assert "Kerala" not in r_csv.text
+
+    r_xlsx = client.get("/api/reports/excel?state=Maharashtra", headers=a_hdr)
+    assert r_xlsx.status_code == 200
+    wb = load_workbook(io.BytesIO(r_xlsx.content))
+    exec_cell = str(wb["Executive Summary"]["A2"].value or "")
+    assert "Applied Scope: Maharashtra" in exec_cell
+    u_rows = list(wb["UDISE+ 2025-26 Districts"].iter_rows(min_row=2, values_only=True))
+    assert len(u_rows) > 0 and all(row[0] == "Maharashtra" for row in u_rows)
+
+    r_pdf = client.get("/api/reports/pdf?state=Maharashtra", headers=a_hdr)
+    assert r_pdf.status_code == 200
+    assert r_pdf.content.startswith(b"%PDF-")
+
+
 
 

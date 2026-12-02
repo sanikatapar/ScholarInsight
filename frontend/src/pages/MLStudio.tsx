@@ -596,7 +596,11 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
             </div>
 
             {/* Compact Evaluation Strip */}
-            <div className="bg-white rounded-lg border border-slate-200 grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+            <div
+              className={`bg-white rounded-lg border border-slate-200 grid grid-cols-2 ${
+                activeModel.task_type === 'classification' ? 'sm:grid-cols-6' : 'sm:grid-cols-5'
+              } divide-y sm:divide-y-0 sm:divide-x divide-slate-100`}
+            >
               {activeModel.task_type === 'classification' ? (
                 <>
                   <div className="p-3.5">
@@ -621,6 +625,14 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                     <span className="text-[11px] text-slate-500 block">F1 Score</span>
                     <span className="text-lg font-bold text-blue-700 font-mono">
                       {(activeModel.metrics.f1_score * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="p-3.5">
+                    <span className="text-[11px] text-slate-500 block">ROC-AUC</span>
+                    <span className="text-lg font-bold text-navy-900 font-mono">
+                      {activeModel.metrics.roc_auc !== null && activeModel.metrics.roc_auc !== undefined
+                        ? Number(activeModel.metrics.roc_auc).toFixed(3)
+                        : '—'}
                     </span>
                   </div>
                   <div className="p-3.5">

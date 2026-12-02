@@ -214,9 +214,10 @@ export const api = {
     apiFetch('/admin/settings', { method: 'PUT', body: JSON.stringify(updates) }),
 
   // Downloads (Auth-aware endpoints)
-  getExcelReportUrl: () => `${API_BASE}/reports/excel`,
-  getPdfReportUrl: () => `${API_BASE}/reports/pdf`,
-  getCsvDataUrl: (dataset: string = 'udise_2025_26') => `${API_BASE}/reports/csv?dataset=${encodeURIComponent(dataset)}`,
+  getExcelReportUrl: (state: string = 'All') => `${API_BASE}/reports/excel?state=${encodeURIComponent(state)}`,
+  getPdfReportUrl: (state: string = 'All') => `${API_BASE}/reports/pdf?state=${encodeURIComponent(state)}`,
+  getCsvDataUrl: (dataset: string = 'udise_2025_26', state: string = 'All') =>
+    `${API_BASE}/reports/csv?dataset=${encodeURIComponent(dataset)}&state=${encodeURIComponent(state)}`,
   getMlCsvReportUrl: () => `${API_BASE}/reports/ml-csv`,
   getFundingCsvReportUrl: () => `${API_BASE}/reports/funding-csv`,
   getEtlCsvReportUrl: () => `${API_BASE}/reports/etl-csv`,

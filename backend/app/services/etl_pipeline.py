@@ -179,6 +179,24 @@ class ETLPipeline:
                 self.df_transformed[f"{col}_freq"] = self.df_transformed[col].astype(str).map(freq).fillna(0.0)
                 self.transformations_log.append(f"Encoded '{col}' into '{col}_freq' (relative category frequency).")
 
+    def convert_data_types(self, type_conversions: Dict[str, str]):
+        """Coerce columns cleanly to numeric, integer, or string dtypes (stripping %, commas, and spaces)."""
+        for col, target_type in (type_conversions or {}).items():
+            if col not in self.df_transformed.columns:
+                continue
+            t = str(target_type).strip().lower()
+            if t in ("numeric", "float"):
+                cleaned_str = self.df_transformed[col].astype(str).str.replace(",", "", regex=False).str.replace("%", "", regex=False).str.strip()
+                self.df_transformed[col] = pd.to_numeric(cleaned_str, errors="coerce")
+                self.transformations_log.append(f"Converted '{col}' to numeric dtype.")
+            elif t in ("int", "integer"):
+                cleaned_str = self.df_transformed[col].astype(str).str.replace(",", "", regex=False).str.replace("%", "", regex=False).str.strip()
+                self.df_transformed[col] = pd.to_numeric(cleaned_str, errors="coerce").round(0).astype("Int64")
+                self.transformations_log.append(f"Converted '{col}' to nullable integer dtype.")
+            elif t in ("str", "string", "text"):
+                self.df_transformed[col] = self.df_transformed[col].astype(str)
+                self.transformations_log.append(f"Converted '{col}' to string dtype.")
+
     def apply_scaling(self, columns: List[str], scaler_type: str = "standard"):
         """Apply reproducible feature scaling (Standard, MinMax, Robust) as new *_scaled columns."""
         cols = [c for c in columns if c in self.df_transformed.columns and pd.api.types.is_numeric_dtype(self.df_transformed[c])]
@@ -233,7 +251,11 @@ class ETLPipeline:
         if pipeline_config.get("remove_duplicates", True):
             self.remove_duplicates()
 
-        # 2. Invalid-value validation
+        # 2. Data type conversion (coerce dirty numeric strings etc.)
+        if pipeline_config.get("type_conversions"):
+            self.convert_data_types(pipeline_config["type_conversions"])
+
+        # 3. Invalid-value validation
         check_cols = pipeline_config.get("validate_columns") or list(self.df_transformed.select_dtypes(include=[np.number]).columns)
         self.validate_and_clean_invalid(check_cols)
 

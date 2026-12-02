@@ -229,6 +229,45 @@ export const PCALaboratory: React.FC<PCALaboratoryProps> = ({ mode = 'clustering
             </div>
           </div>
 
+          {kmeansData?.elbow_curve && Array.isArray(kmeansData.elbow_curve) && (
+            <ChartCard
+              title="K-Means Elbow Method (Inertia vs K)"
+              subtitle={`Within-cluster sum of squares across k = 2..7 (selected k = ${kClusters})`}
+              loading={loading}
+              error={error}
+              heightClass="h-60"
+            >
+              <Plot
+                data={[
+                  {
+                    x: kmeansData.elbow_curve.map((pt: any) => pt.k),
+                    y: kmeansData.elbow_curve.map((pt: any) => pt.inertia),
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    name: 'Inertia',
+                    line: { color: '#1E40AF', width: 2 },
+                    marker: {
+                      color: kmeansData.elbow_curve.map((pt: any) => (pt.k === kClusters ? '#0D9488' : '#1E40AF')),
+                      size: kmeansData.elbow_curve.map((pt: any) => (pt.k === kClusters ? 11 : 7)),
+                    },
+                  },
+                ]}
+                layout={{
+                  autosize: true,
+                  height: 220,
+                  margin: { l: 55, r: 20, t: 10, b: 36 },
+                  paper_bgcolor: 'transparent',
+                  plot_bgcolor: 'transparent',
+                  xaxis: { title: { text: 'Number of Clusters (K)', font: { size: 10 } }, dtick: 1, gridcolor: '#F1F5F9' },
+                  yaxis: { title: { text: 'Inertia (WCSS)', font: { size: 10 } }, gridcolor: '#F1F5F9' },
+                }}
+                useResizeHandler
+                style={{ width: '100%', height: '220px' }}
+                config={{ displayModeBar: false, responsive: true }}
+              />
+            </ChartCard>
+          )}
+
           {kmeansData?.cluster_summaries && (
             <div className="bg-white rounded-lg border border-slate-200 overflow-x-auto">
               <table className="w-full text-left text-xs">

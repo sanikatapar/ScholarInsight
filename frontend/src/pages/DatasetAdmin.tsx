@@ -607,6 +607,41 @@ export const DatasetAdmin: React.FC = () => {
                     <div><span className="text-slate-500 block text-[10px]">Outliers Handled</span><b className="text-navy-900">{etlResult.outliers_handled_count}</b></div>
                     <div><span className="text-slate-500 block text-[10px]">Runtime</span><b className="text-navy-900">{etlResult.execution_time_ms} ms</b></div>
                   </div>
+                  {etlResult.profile_before && etlResult.profile_after && (
+                    <div className="bg-white border border-slate-200 rounded overflow-hidden">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                          <tr>
+                            <th className="py-1.5 px-3 font-semibold">Quality Check</th>
+                            <th className="py-1.5 px-3 text-right font-semibold">Before ETL</th>
+                            <th className="py-1.5 px-3 text-right font-semibold">After ETL</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-slate-700 font-mono">
+                          <tr>
+                            <td className="py-1.5 px-3 font-sans">Row Count</td>
+                            <td className="py-1.5 px-3 text-right">{etlResult.profile_before.total_rows}</td>
+                            <td className="py-1.5 px-3 text-right font-semibold text-navy-900">{etlResult.profile_after.total_rows}</td>
+                          </tr>
+                          <tr>
+                            <td className="py-1.5 px-3 font-sans">Missing Cells</td>
+                            <td className="py-1.5 px-3 text-right">{etlResult.profile_before.total_nulls}</td>
+                            <td className="py-1.5 px-3 text-right font-semibold text-teal-700">{etlResult.profile_after.total_nulls}</td>
+                          </tr>
+                          <tr>
+                            <td className="py-1.5 px-3 font-sans">Duplicate Rows</td>
+                            <td className="py-1.5 px-3 text-right">{etlResult.profile_before.duplicate_rows}</td>
+                            <td className="py-1.5 px-3 text-right font-semibold text-teal-700">{etlResult.profile_after.duplicate_rows}</td>
+                          </tr>
+                          <tr>
+                            <td className="py-1.5 px-3 font-sans">Invalid Values</td>
+                            <td className="py-1.5 px-3 text-right">{etlResult.profile_before.invalid_values}</td>
+                            <td className="py-1.5 px-3 text-right font-semibold text-teal-700">{etlResult.profile_after.invalid_values}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                   <div className="bg-slate-50 border border-slate-200 rounded p-3 space-y-1 max-h-40 overflow-y-auto">
                     <div className="font-semibold text-navy-900 mb-1">Operations Applied</div>
                     {(etlResult.transformations_log || []).map((log: string, idx: number) => (

@@ -29,16 +29,18 @@ def _check_export_permission(db: Session, current_user: User):
 
 @router.get("/excel")
 def download_excel_report(
+    state: str = Query("All"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Generate and stream formatted multi-tab Excel report."""
     _check_export_permission(db, current_user)
-    output = ReportGenerator.generate_excel_summary(db)
+    output = ReportGenerator.generate_excel_summary(db, state=state)
     data = output.getvalue()
     if not data:
         raise HTTPException(status_code=500, detail="Generated Excel workbook was empty.")
-    db.add(AuditLog(user_email=current_user.email, action="REPORT_EXPORT_XLSX", entity="National Workbook", details="Exported Excel workbook"))
+    scope = state if state and state != "All" else "All India"
+    db.add(AuditLog(user_email=current_user.email, action="REPORT_EXPORT_XLSX", entity=scope, details=f"Exported Excel workbook ({scope})"))
     db.commit()
     return Response(
         content=data,
@@ -49,16 +51,18 @@ def download_excel_report(
 
 @router.get("/pdf")
 def download_pdf_report(
+    state: str = Query("All"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Generate and stream publication-quality PDF audit report."""
     _check_export_permission(db, current_user)
-    output = ReportGenerator.generate_pdf_report(db)
+    output = ReportGenerator.generate_pdf_report(db, state=state)
     data = output.getvalue()
     if not data:
         raise HTTPException(status_code=500, detail="Generated PDF report was empty.")
-    db.add(AuditLog(user_email=current_user.email, action="REPORT_EXPORT_PDF", entity="Executive Report", details="Exported PDF analytical report"))
+    scope = state if state and state != "All" else "All India"
+    db.add(AuditLog(user_email=current_user.email, action="REPORT_EXPORT_PDF", entity=scope, details=f"Exported PDF analytical report ({scope})"))
     db.commit()
     return Response(
         content=data,
@@ -70,12 +74,13 @@ def download_pdf_report(
 @router.get("/csv")
 def download_csv_data(
     dataset: str = Query("udise_2025_26"),
+    state: str = Query("All"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Download district analytics as CSV for selected dataset (`udise_2025_26` or `historical_2015_16`)."""
     _check_export_permission(db, current_user)
-    df = get_analysis_dataframe(db, dataset=dataset)
+    df = get_analysis_dataframe(db, state_name=state, dataset=dataset)
     if df.empty:
         raise HTTPException(status_code=404, detail="Selected dataset contains zero records.")
     csv_str = df.to_csv(index=False)
