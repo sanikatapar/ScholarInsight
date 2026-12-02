@@ -354,10 +354,8 @@ def run_hypothesis_test(df: pd.DataFrame, req: dict) -> dict:
     g2_val = req.get("group2_value")
     alpha = float(req.get("alpha", 0.05))
 
-    if test_type == "two_sample_t_test":
-        # Two-sample independent t-test (e.g. comparing feature across two states or groups)
+    if test_type in ("two_sample_t_test", "student_t_test"):
         if not g1_val or not g2_val:
-            # Pick top two states by district count
             top2 = df[group_col].value_counts().head(2).index.tolist()
             g1_val, g2_val = top2[0], top2[1]
 
@@ -367,22 +365,35 @@ def run_hypothesis_test(df: pd.DataFrame, req: dict) -> dict:
         if len(data1) < 2 or len(data2) < 2:
             raise ValueError(f"Insufficient samples for groups {g1_val} (n={len(data1)}) and {g2_val} (n={len(data2)}).")
 
-        t_stat, p_val = stats.ttest_ind(data1, data2, equal_var=False)
+        _, lev_p = stats.levene(data1, data2)
+        equal_var = (test_type == "student_t_test")
+        t_stat, p_val = stats.ttest_ind(data1, data2, equal_var=equal_var)
         is_sig = bool(p_val < alpha)
-        
+
         null_hyp = f"H₀: The mean {feat_x} of {g1_val} is equal to the mean {feat_x} of {g2_val} (μ₁ = μ₂)."
         alt_hyp = f"H₁: The mean {feat_x} of {g1_val} differs significantly from {g2_val} (μ₁ ≠ μ₂)."
-        
+
         m1, m2 = float(np.mean(data1)), float(np.mean(data2))
         s1, s2 = float(np.std(data1, ddof=1)), float(np.std(data2, ddof=1))
-        
+
+        small_n_note = (
+            f" Caution: Small sample size in at least one group (n₁={len(data1)}, n₂={len(data2)} < 30); parametric normality assumption is less robust."
+            if (len(data1) < 30 or len(data2) < 30)
+            else ""
+        )
+        var_note = (
+            f" Levene's test p={lev_p:.4f} indicates unequal variances; Welch's t-test is recommended over pooled Student's t-test."
+            if (equal_var and lev_p < 0.05)
+            else ""
+        )
+
         if is_sig:
-            conclusion = f"Reject Null Hypothesis (p = {p_val:.5f} < {alpha}). There is a statistically significant difference in {feat_x} between {g1_val} (mean={m1:.2f}) and {g2_val} (mean={m2:.2f})."
+            conclusion = f"Reject Null Hypothesis (p = {p_val:.5f} < {alpha}). Statistically significant difference in {feat_x} between {g1_val} (mean={m1:.2f}) and {g2_val} (mean={m2:.2f}). Association does not establish causation."
         else:
             conclusion = f"Fail to Reject Null Hypothesis (p = {p_val:.5f} >= {alpha}). Insufficient statistical evidence to indicate a difference in {feat_x} between {g1_val} (mean={m1:.2f}) and {g2_val} (mean={m2:.2f})."
 
         return {
-            "test_type": "Two-Sample Welch's t-test",
+            "test_type": "Student's Independent t-test (Equal Variance)" if equal_var else "Two-Sample Welch's t-test",
             "null_hypothesis": null_hyp,
             "alternative_hypothesis": alt_hyp,
             "test_statistic": round(float(t_stat), 4),
@@ -391,10 +402,14 @@ def run_hypothesis_test(df: pd.DataFrame, req: dict) -> dict:
             "alpha": alpha,
             "is_significant": is_sig,
             "conclusion": conclusion,
-            "interpretation": f"Welch's t-test accounts for unequal variances. Group 1 ({g1_val}): N={len(data1)}, Mean={m1:.2f}, SD={s1:.2f}. Group 2 ({g2_val}): N={len(data2)}, Mean={m2:.2f}, SD={s2:.2f}.",
+            "interpretation": (
+                f"Group 1 ({g1_val}): N={len(data1)}, Mean={m1:.2f}, SD={s1:.2f}. "
+                f"Group 2 ({g2_val}): N={len(data2)}, Mean={m2:.2f}, SD={s2:.2f}.{small_n_note}{var_note}"
+            ),
             "details": {
                 "group1": {"name": g1_val, "n": len(data1), "mean": round(m1, 2), "std": round(s1, 2)},
-                "group2": {"name": g2_val, "n": len(data2), "mean": round(m2, 2), "std": round(s2, 2)}
+                "group2": {"name": g2_val, "n": len(data2), "mean": round(m2, 2), "std": round(s2, 2)},
+                "levene_p_value": round(float(lev_p), 5),
             }
         }
 

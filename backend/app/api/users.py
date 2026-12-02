@@ -65,16 +65,22 @@ def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    other_active_admins = db.query(User).filter(User.id != user.id, User.role == "Admin", User.is_active == True).count()
+
     if req.role is not None:
         if req.role not in VALID_ROLES:
             raise HTTPException(status_code=400, detail=f"Invalid role '{req.role}'. Must be 'Admin' or 'Analyst'.")
         if user.id == current_user.id and req.role != "Admin":
             raise HTTPException(status_code=400, detail="Cannot remove your own Admin role")
+        if user.role == "Admin" and user.is_active and req.role != "Admin" and other_active_admins == 0:
+            raise HTTPException(status_code=400, detail="Cannot demote the last active Admin account")
         user.role = req.role
 
     if req.is_active is not None:
         if user.id == current_user.id and not req.is_active:
             raise HTTPException(status_code=400, detail="Cannot disable own account")
+        if user.role == "Admin" and not req.is_active and other_active_admins == 0:
+            raise HTTPException(status_code=400, detail="Cannot disable the last active Admin account")
         user.is_active = req.is_active
 
     if req.full_name is not None and req.full_name.strip():
@@ -104,6 +110,9 @@ def toggle_user_status(
         raise HTTPException(status_code=404, detail="User not found")
     if user.id == current_user.id:
         raise HTTPException(status_code=400, detail="Cannot disable own account")
+    other_active_admins = db.query(User).filter(User.id != user.id, User.role == "Admin", User.is_active == True).count()
+    if user.role == "Admin" and user.is_active and other_active_admins == 0:
+        raise HTTPException(status_code=400, detail="Cannot disable the last active Admin account")
 
     user.is_active = not user.is_active
     db.add(AuditLog(

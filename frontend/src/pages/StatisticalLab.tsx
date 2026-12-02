@@ -196,6 +196,7 @@ export const StatisticalLab: React.FC<StatisticalLabProps> = ({
               className="w-full border border-slate-200 rounded p-2 bg-white"
             >
               <option value="two_sample_t_test">Welch&apos;s t-Test (2 States)</option>
+              <option value="student_t_test">Student&apos;s t-Test (Equal Var)</option>
               <option value="one_way_anova">One-Way ANOVA (Clusters)</option>
               <option value="chi_square">Chi-Square (Independence)</option>
             </select>

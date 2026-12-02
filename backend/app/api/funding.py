@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from backend.app.core.database import get_db
+from backend.app.core.security import get_current_user
+from backend.app.models.db_models import User
 from backend.app.schemas.api_schemas import FundingSimulationRequest
 from backend.app.services.funding_simulator import FundingSimulator
 
@@ -15,11 +17,21 @@ def get_funding_summary(db: Session = Depends(get_db)):
 
 
 @router.post("/simulate")
-def simulate_scenario(req: FundingSimulationRequest, db: Session = Depends(get_db)):
+def simulate_scenario(
+    req: FundingSimulationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     if req.total_budget_allocated_inr < 0:
         raise HTTPException(status_code=400, detail="Available budget must be zero or greater.")
     if req.avg_grant_inr <= 0:
         raise HTTPException(status_code=400, detail="Assumed scholarship amount per student must be greater than zero.")
+    if req.income_ceiling_inr < 0:
+        raise HTTPException(status_code=400, detail="Income ceiling cannot be negative.")
+    if not (0.0 <= req.merit_cutoff_pct <= 100.0):
+        raise HTTPException(status_code=400, detail="Merit threshold must be between 0 and 100%.")
+    if not (0.0 <= req.coverage_rate_pct <= 100.0):
+        raise HTTPException(status_code=400, detail="Target take-up rate must be between 0 and 100%.")
     try:
         return FundingSimulator.simulate_scenario(
             db=db,
@@ -29,9 +41,12 @@ def simulate_scenario(req: FundingSimulationRequest, db: Session = Depends(get_d
             coverage_rate_pct=req.coverage_rate_pct,
             total_budget_allocated_inr=req.total_budget_allocated_inr,
             avg_grant_inr=req.avg_grant_inr,
+            user_email=current_user.email,
         )
-    except Exception as e:
+    except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Funding simulation failed.")
 
 
 @router.get("/compare")

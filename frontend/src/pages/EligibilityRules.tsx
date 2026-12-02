@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/services/api';
-import { CheckCircle2, AlertTriangle, XCircle, UserCheck, Sparkles, Info } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, XCircle, UserCheck, Sparkles, Info, ExternalLink } from 'lucide-react';
 
 export const EligibilityRules: React.FC = () => {
   const outlet = useOutletContext<{ statesList?: Array<{ name: string; code: string }> }>() || {};
@@ -194,9 +194,11 @@ export const EligibilityRules: React.FC = () => {
                   className={`p-4 rounded-lg border bg-white ${
                     res.status === 'Fully Eligible'
                       ? 'border-emerald-300'
+                      : res.status === 'Missing Profile Info'
+                      ? 'border-blue-300'
                       : res.status === 'Partially Eligible'
                       ? 'border-amber-200'
-                      : 'border-slate-200 opacity-75'
+                      : 'border-slate-200 opacity-80'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-2">
@@ -222,6 +224,8 @@ export const EligibilityRules: React.FC = () => {
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold ${
                           res.status === 'Fully Eligible'
                             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : res.status === 'Missing Profile Info'
+                            ? 'bg-blue-50 text-blue-800 border border-blue-200'
                             : res.status === 'Partially Eligible'
                             ? 'bg-amber-50 text-amber-800 border border-amber-200'
                             : 'bg-slate-100 text-slate-600'
@@ -246,6 +250,17 @@ export const EligibilityRules: React.FC = () => {
                     </div>
                   )}
 
+                  {Array.isArray(res.missing_criteria) && res.missing_criteria.length > 0 && (
+                    <div className="mt-2 space-y-1 pt-1.5 border-t border-slate-100">
+                      {res.missing_criteria.map((m: string, idx: number) => (
+                        <div key={idx} className="flex items-center gap-1.5 text-xs text-blue-700">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-blue-500" />
+                          <span>Missing criterion: {m}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {res.blocks.length > 0 && (
                     <div className="mt-2 space-y-1 pt-1.5 border-t border-slate-100">
                       {res.blocks.map((b: string, idx: number) => (
@@ -256,6 +271,23 @@ export const EligibilityRules: React.FC = () => {
                       ))}
                     </div>
                   )}
+
+                  <div className="mt-3 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    {Array.isArray(res.required_documents) && res.required_documents.length > 0 && (
+                      <span className="truncate max-w-md">
+                        <strong className="text-slate-600">Documents:</strong> {res.required_documents.join(', ')}
+                      </span>
+                    )}
+                    <a
+                      href={res.website_url || res.source_url || 'https://scholarships.gov.in'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline shrink-0"
+                    >
+                      <span>Official Portal</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
               ))
             )}

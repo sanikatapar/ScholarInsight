@@ -1,4 +1,6 @@
 import os
+import math
+import datetime
 import numpy as np
 import pandas as pd
 import joblib
@@ -13,7 +15,7 @@ from sklearn.metrics import (
 )
 from sklearn.linear_model import LogisticRegression, LinearRegression, Ridge
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, GradientBoostingRegressor
 from sklearn.neighbors import KNeighborsClassifier
 from sqlalchemy.orm import Session
 
@@ -120,7 +122,7 @@ class MLEngine:
                 "task_note": TASK_METADATA["dropout_secondary_pct"]["task_note"],
                 "target_variable": "dropout_secondary_pct",
                 "default_features": PRIMARY_DROPOUT_FEATURES,
-                "algorithms": ["RandomForest", "Ridge", "LinearRegression", "DecisionTree"],
+                "algorithms": ["RandomForest", "GradientBoosting", "Ridge", "LinearRegression", "DecisionTree"],
             },
             {
                 "dataset": "udise_2025_26",
@@ -148,7 +150,7 @@ class MLEngine:
                 ),
                 "task_note": TASK_METADATA["pgi_score"]["task_note"],
                 "target_variable": "pgi_score",
-                "algorithms": ["RandomForest", "Ridge", "LinearRegression", "DecisionTree"],
+                "algorithms": ["RandomForest", "GradientBoosting", "Ridge", "LinearRegression", "DecisionTree"],
             },
             {
                 "dataset": "historical_2015_16",
@@ -174,7 +176,7 @@ class MLEngine:
                 ),
                 "task_note": TASK_METADATA["overall_literacy"]["task_note"],
                 "target_variable": "overall_literacy",
-                "algorithms": ["RandomForest", "Ridge", "LinearRegression"],
+                "algorithms": ["RandomForest", "GradientBoosting", "Ridge", "LinearRegression"],
             },
             {
                 "dataset": "historical_2015_16",
@@ -187,7 +189,7 @@ class MLEngine:
                 ),
                 "task_note": TASK_METADATA["composite_educational_index"]["task_note"],
                 "target_variable": "composite_educational_index",
-                "algorithms": ["LinearRegression", "Ridge", "DecisionTree", "RandomForest"],
+                "algorithms": ["LinearRegression", "Ridge", "DecisionTree", "RandomForest", "GradientBoosting"],
             },
         ]
 
@@ -281,18 +283,24 @@ class MLEngine:
                     "median": round(float(col_tr.median()), 4),
                 }
 
-        # Instantiate estimator
-        hyperparams = hyperparams or {}
+        # Instantiate estimator (regularized tree defaults prevent overfitting on district-level N~784)
+        hyperparams = dict(hyperparams or {})
         if task_type == "classification":
             if algorithm == "LogisticRegression":
                 c_val = float(hyperparams.get("C", 1.0))
                 estimator = LogisticRegression(C=c_val, max_iter=1000, random_state=random_state)
             elif algorithm == "DecisionTree":
                 max_depth = int(hyperparams.get("max_depth", 5))
-                estimator = DecisionTreeClassifier(max_depth=max_depth, random_state=random_state)
+                min_leaf = int(hyperparams.get("min_samples_leaf", 3))
+                estimator = DecisionTreeClassifier(max_depth=max_depth, min_samples_leaf=min_leaf, random_state=random_state)
             elif algorithm == "RandomForest":
-                n_estimators = int(hyperparams.get("n_estimators", 100))
-                estimator = RandomForestClassifier(n_estimators=n_estimators, random_state=random_state)
+                n_estimators = int(hyperparams.get("n_estimators", 150))
+                max_depth = hyperparams.get("max_depth", 10)
+                max_depth = int(max_depth) if max_depth not in (None, "", 0) else None
+                min_leaf = int(hyperparams.get("min_samples_leaf", 3))
+                estimator = RandomForestClassifier(
+                    n_estimators=n_estimators, max_depth=max_depth, min_samples_leaf=min_leaf, random_state=random_state
+                )
             elif algorithm == "KNN":
                 n_neighbors = int(hyperparams.get("n_neighbors", 5))
                 estimator = KNeighborsClassifier(n_neighbors=n_neighbors)
@@ -306,10 +314,27 @@ class MLEngine:
                 estimator = Ridge(alpha=alpha, random_state=random_state)
             elif algorithm == "DecisionTree":
                 max_depth = int(hyperparams.get("max_depth", 5))
-                estimator = DecisionTreeRegressor(max_depth=max_depth, random_state=random_state)
+                min_leaf = int(hyperparams.get("min_samples_leaf", 5))
+                estimator = DecisionTreeRegressor(max_depth=max_depth, min_samples_leaf=min_leaf, random_state=random_state)
             elif algorithm == "RandomForest":
-                n_estimators = int(hyperparams.get("n_estimators", 100))
-                estimator = RandomForestRegressor(n_estimators=n_estimators, random_state=random_state)
+                default_trees = 200 if target_variable == "dropout_secondary_pct" else 150
+                n_estimators = int(hyperparams.get("n_estimators", default_trees))
+                max_depth = hyperparams.get("max_depth", 10)
+                max_depth = int(max_depth) if max_depth not in (None, "", 0) else None
+                min_leaf = int(hyperparams.get("min_samples_leaf", 3))
+                hyperparams.setdefault("n_estimators", n_estimators)
+                hyperparams.setdefault("max_depth", max_depth)
+                hyperparams.setdefault("min_samples_leaf", min_leaf)
+                estimator = RandomForestRegressor(
+                    n_estimators=n_estimators, max_depth=max_depth, min_samples_leaf=min_leaf, random_state=random_state
+                )
+            elif algorithm == "GradientBoosting":
+                n_estimators = int(hyperparams.get("n_estimators", 120))
+                max_depth = int(hyperparams.get("max_depth", 3))
+                lr = float(hyperparams.get("learning_rate", 0.05))
+                estimator = GradientBoostingRegressor(
+                    n_estimators=n_estimators, max_depth=max_depth, learning_rate=lr, subsample=0.8, random_state=random_state
+                )
             else:
                 raise ValueError(f"Unknown regression algorithm: {algorithm}")
 
@@ -410,6 +435,27 @@ class MLEngine:
         task_meta = TASK_METADATA.get(target_variable, {})
         is_proxy_task = bool(task_meta.get("is_proxy_task", False))
         task_note = task_meta.get("task_note", "Trained with 5-fold cross-validation and held-out test set evaluation.")
+        trained_at = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+
+        gap = train_score - test_score
+        if task_type == "regression":
+            cv_val = metrics.get("cv_mean_r2", test_score)
+            gap_note = (
+                f" Notice: Train R² ({train_score:.3f}) exceeds CV R² ({cv_val:.3f}) by {(train_score - cv_val):.3f}, "
+                f"indicating residual variance and unobserved socio-economic factors beyond school facility data."
+                if (train_score - cv_val) > 0.25
+                else ""
+            )
+            fit_diagnosis = (
+                f"Evaluated on {n_test} held-out districts (Train R²={train_score:.3f}, Test R²={test_score:.3f}, "
+                f"5-Fold CV R²={cv_val:.3f}). Note: R² measures variance explained in continuous targets, not classification accuracy.{gap_note}"
+            )
+        else:
+            cv_val = metrics.get("cv_mean", test_score)
+            fit_diagnosis = (
+                f"Evaluated on {n_test} held-out districts (Train Acc={train_score:.3f}, Test Acc={test_score:.3f}, "
+                f"5-Fold CV Acc={cv_val:.3f})."
+            )
 
         # Save model artifact using portable project-relative path
         os.makedirs(settings.MODELS_DIR, exist_ok=True)
@@ -419,6 +465,10 @@ class MLEngine:
         abs_model_path = os.path.join(settings.BASE_DIR, rel_model_path)
 
         model_artifact = {
+            "schema_version": "2.0",
+            "model_version": "2.0",
+            "trained_at": trained_at,
+            "dataset_version": dataset,
             "pipeline": pipeline,
             "model": fitted_est,
             "scaler": pipeline.named_steps["scaler"],
@@ -429,12 +479,25 @@ class MLEngine:
             "metrics": metrics,
             "hyperparams": hyperparams,
             "feature_ranges": feature_ranges,
+            "feature_importances": feature_importances,
             "is_proxy_task": is_proxy_task,
             "task_note": task_note,
+            "fit_diagnosis": fit_diagnosis,
             "random_state": random_state,
             "test_size": test_size,
         }
         joblib.dump(model_artifact, abs_model_path)
+
+        db_metrics_payload = {
+            **metrics,
+            "dataset": dataset,
+            "dataset_version": dataset,
+            "schema_version": "2.0",
+            "trained_at": trained_at,
+            "is_proxy_task": is_proxy_task,
+            "task_note": task_note,
+            "fit_diagnosis": fit_diagnosis,
+        }
 
         # Persist metadata in DB (portable relative path)
         existing = db.query(MLModel).filter(MLModel.model_name == model_name).first()
@@ -442,7 +505,7 @@ class MLEngine:
             existing.features_used = valid_features
             existing.train_score = train_score
             existing.test_score = test_score
-            existing.metrics = {**metrics, "dataset": dataset, "is_proxy_task": is_proxy_task, "task_note": task_note}
+            existing.metrics = db_metrics_payload
             existing.hyperparams = hyperparams
             existing.file_path = rel_model_path
         else:
@@ -455,7 +518,7 @@ class MLEngine:
                 hyperparams=hyperparams,
                 train_score=train_score,
                 test_score=test_score,
-                metrics={**metrics, "dataset": dataset, "is_proxy_task": is_proxy_task, "task_note": task_note},
+                metrics=db_metrics_payload,
                 file_path=rel_model_path,
                 status="Trained",
             )
@@ -477,6 +540,8 @@ class MLEngine:
             "dataset": dataset,
             "is_proxy_task": is_proxy_task,
             "task_note": task_note,
+            "fit_diagnosis": fit_diagnosis,
+            "trained_at": trained_at,
             "features_used": valid_features,
             "n_train": n_train,
             "n_test": n_test,
@@ -491,24 +556,37 @@ class MLEngine:
         }
 
     @staticmethod
-    def predict(model_name: str, input_data: Dict[str, float]) -> Dict[str, Any]:
-        """Perform real inference using saved portable Pipeline artifact with out-of-range warnings."""
+    def predict(model_name: str, input_data: Dict[str, float], expected_dataset: Optional[str] = None) -> Dict[str, Any]:
+        """Perform validated inference using saved portable Pipeline artifact with schema & out-of-range checks."""
+        if not model_name or "/" in model_name or "\\" in model_name or ".." in model_name:
+            raise ValueError("Invalid model identifier.")
+
         rel_path = os.path.join("data", "models", f"{model_name}.joblib")
         abs_path = _resolve_model_path(rel_path)
         if not os.path.exists(abs_path):
             raise FileNotFoundError(f"Model '{model_name}' not found on disk.")
 
         artifact = joblib.load(abs_path)
+        model_dataset = artifact.get("dataset")
+        if expected_dataset and model_dataset and model_dataset != expected_dataset:
+            raise ValueError(
+                f"Incompatible dataset: model '{model_name}' was trained on '{model_dataset}', not '{expected_dataset}'."
+            )
+
         features: List[str] = artifact["features"]
         task_type: str = artifact["task_type"]
         feature_ranges: Dict[str, Dict[str, float]] = artifact.get("feature_ranges") or {}
+        importances: Dict[str, float] = artifact.get("feature_importances") or {}
 
         vector = []
         warnings: List[str] = []
+        drivers: List[str] = []
         for feat in features:
-            if feat not in input_data:
+            if feat not in input_data or input_data[feat] is None:
                 raise ValueError(f"Missing required feature for prediction: '{feat}'")
             val = float(input_data[feat])
+            if not math.isfinite(val):
+                raise ValueError(f"Feature '{feat}' must be a finite numeric value.")
             vector.append(val)
             bounds = feature_ranges.get(feat)
             if bounds:
@@ -516,6 +594,20 @@ class MLEngine:
                     warnings.append(
                         f"'{feat}' = {val} falls outside training range [{bounds['min']}, {bounds['max']}]; extrapolate cautiously."
                     )
+
+        # Build plain-language explanation from top model drivers compared to training medians
+        ranked_feats = sorted(
+            [(f, abs(float(importances.get(f, 0.0)))) for f in features],
+            key=lambda x: x[1],
+            reverse=True,
+        )[:3]
+        for f, _ in ranked_feats:
+            bounds = feature_ranges.get(f)
+            if bounds:
+                v = float(input_data[f])
+                delta = v - bounds["median"]
+                pos = "above" if delta > 0.5 else ("below" if delta < -0.5 else "near")
+                drivers.append(f"{f} ({v:.1f} vs training median {bounds['median']:.1f}, {pos})")
 
         X = np.array([vector])
         pipeline = artifact.get("pipeline")
@@ -537,11 +629,19 @@ class MLEngine:
                 "High Need / Priority": round(float(probs[1]), 4),
             }
 
+        explanation = (
+            "Top contributing input signals relative to training medians: " + "; ".join(drivers)
+            if drivers
+            else "Prediction computed via standardized Scikit-learn pipeline."
+        )
+
         return {
             "model_name": model_name,
             "target_variable": artifact.get("target"),
+            "dataset": model_dataset,
             "prediction": round(float(prediction), 2) if isinstance(prediction, (float, np.floating)) else int(prediction),
             "probabilities": probabilities,
             "in_distribution": len(warnings) == 0,
             "warnings": warnings,
+            "explanation": explanation,
         }

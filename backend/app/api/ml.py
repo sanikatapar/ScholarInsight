@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
-from backend.app.models.db_models import MLModel
+from backend.app.core.security import get_current_user
+from backend.app.models.db_models import MLModel, User
 from backend.app.schemas.api_schemas import (
     MLTrainRequest, MLTrainResponse, MLPredictRequest, MLPredictResponse
 )
@@ -28,7 +29,11 @@ def get_ml_tasks():
 
 
 @router.post("/train", response_model=MLTrainResponse)
-def train_model(req: MLTrainRequest, db: Session = Depends(get_db)):
+def train_model(
+    req: MLTrainRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     try:
         res = MLEngine.train_model(
             db=db,
@@ -40,10 +45,13 @@ def train_model(req: MLTrainRequest, db: Session = Depends(get_db)):
             test_size=req.test_size,
             random_state=req.random_state,
             hyperparams=req.hyperparameters,
+            user_email=current_user.email,
         )
         return res
-    except Exception as e:
+    except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Model training failed due to an unexpected processing error.")
 
 
 @router.get("/models")
@@ -54,11 +62,12 @@ def get_saved_models(db: Session = Depends(get_db)):
         feature_importances = {}
         abs_path = _abs_model_path(m.file_path)
         meta = TASK_METADATA.get(m.target_variable, {})
-        dataset = (m.metrics or {}).get("dataset") or meta.get("dataset", "historical_2015_16")
-        is_proxy_task = (m.metrics or {}).get("is_proxy_task")
+        mets = m.metrics or {}
+        dataset = mets.get("dataset") or meta.get("dataset", "historical_2015_16")
+        is_proxy_task = mets.get("is_proxy_task")
         if is_proxy_task is None:
             is_proxy_task = bool(meta.get("is_proxy_task", False))
-        task_note = (m.metrics or {}).get("task_note") or meta.get("task_note")
+        task_note = mets.get("task_note") or meta.get("task_note")
 
         if abs_path and os.path.exists(abs_path):
             try:
@@ -83,11 +92,14 @@ def get_saved_models(db: Session = Depends(get_db)):
             "dataset": dataset,
             "is_proxy_task": bool(is_proxy_task),
             "task_note": task_note,
+            "fit_diagnosis": mets.get("fit_diagnosis"),
+            "trained_at": mets.get("trained_at") or m.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+            "schema_version": mets.get("schema_version", "1.0"),
             "features_used": m.features_used,
             "hyperparams": m.hyperparams or {},
             "train_score": round(m.train_score, 4),
             "test_score": round(m.test_score, 4),
-            "metrics": m.metrics,
+            "metrics": mets,
             "feature_importances": feature_importances,
             "status": m.status,
             "created_at": m.created_at.strftime("%Y-%m-%d %H:%M:%S"),
@@ -96,8 +108,19 @@ def get_saved_models(db: Session = Depends(get_db)):
 
 
 @router.post("/predict", response_model=MLPredictResponse)
-def predict(req: MLPredictRequest):
+def predict(
+    req: MLPredictRequest,
+    current_user: User = Depends(get_current_user),
+):
     try:
-        return MLEngine.predict(model_name=req.model_name, input_data=req.input_data)
-    except Exception as e:
+        return MLEngine.predict(
+            model_name=req.model_name,
+            input_data=req.input_data,
+            expected_dataset=req.expected_dataset,
+        )
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Prediction failed due to invalid model state.")

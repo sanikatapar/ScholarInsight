@@ -12,6 +12,7 @@ export const ExecutiveDashboard: React.FC = () => {
   const [schoolData, setSchoolData] = useState<any>(null);
   const [historicalData, setHistoricalData] = useState<any>(null);
   const [stateComparisons, setStateComparisons] = useState<StateComparisonItem[]>([]);
+  const [datasetsMeta, setDatasetsMeta] = useState<any[]>([]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,11 +35,13 @@ export const ExecutiveDashboard: React.FC = () => {
       api.getModernSchoolEducation({ state: selectedState, year: '2025-26', limit: 200 }),
       api.getHistoricalComparison(),
       api.getStateComparisons(),
+      api.getDatasets().catch(() => []),
     ])
-      .then(([ov, sch, hc, histStates]) => {
+      .then(([ov, sch, hc, histStates, dsRows]) => {
         setOverview(ov);
         setSchoolData(sch);
         setHistoricalData(hc);
+        setDatasetsMeta(dsRows || []);
 
         const mergedStates: StateComparisonItem[] = (ov?.state_summary || []).map((s: any) => {
           const histMatch = (histStates || []).find(
@@ -316,9 +319,17 @@ export const ExecutiveDashboard: React.FC = () => {
           </div>
 
           {higherNat && litEmpNat && (
-            <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
-              <span>AISHE HEIs: <strong className="text-navy-900">{higherNat.total_institutions?.toLocaleString('en-IN')}</strong> (GER {higherNat.ger_total}%)</span>
-              <span>PLFS UR (15+): <strong className="text-navy-900">{litEmpNat.ur_all_15plus}%</strong> · Graduate UR: <strong className="text-navy-900">{litEmpNat.ur_graduate}%</strong></span>
+            <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <span>AISHE HEIs: <strong className="text-navy-900">{higherNat.total_institutions?.toLocaleString('en-IN')}</strong> (GER {higherNat.ger_total}%)</span>
+                <span>PLFS UR (15+): <strong className="text-navy-900">{litEmpNat.ur_all_15plus}%</strong> · Graduate UR: <strong className="text-navy-900">{litEmpNat.ur_graduate}%</strong></span>
+              </div>
+              {datasetsMeta.length > 0 && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <span>Datasets: <strong className="text-navy-900">{datasetsMeta.length}</strong> ({datasetsMeta.reduce((acc, d) => acc + (d.row_count || 0), 0).toLocaleString('en-IN')} indexed records)</span>
+                  <span>Coverage: <strong className="text-navy-900">36 States/UTs · 784 Districts (2025–26)</strong></span>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -19,11 +19,49 @@ async function apiFetch(endpoint: string, options: RequestInit = {}) {
   });
 
   if (!response.ok) {
+    if (response.status === 401 && endpoint !== '/auth/login') {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
     const errorData = await response.json().catch(() => ({ detail: 'Network error or invalid server response' }));
     throw new Error(errorData.detail || `Request failed with status ${response.status}`);
   }
 
   return response.json();
+}
+
+export async function downloadWithAuth(endpointUrl: string, fallbackFilename: string) {
+  const token = localStorage.getItem('token');
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(endpointUrl, { headers });
+  if (!res.ok) {
+    if (res.status === 401 && typeof window !== 'undefined') {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    }
+    const err = await res.json().catch(() => ({ detail: `Download failed (${res.status})` }));
+    throw new Error(err.detail || `Download failed (${res.status})`);
+  }
+
+  const blob = await res.blob();
+  const disp = res.headers.get('content-disposition') || '';
+  const match = disp.match(/filename="?([^"]+)"?/i);
+  const filename = match ? match[1] : fallbackFilename;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 export const api = {
@@ -90,6 +128,13 @@ export const api = {
   getDataset: (id: number) => apiFetch(`/datasets/${id}`),
   previewRegisteredDataset: (id: number, limit: number = 20) =>
     apiFetch(`/datasets/${id}/preview?limit=${limit}`),
+  exploreRegisteredDataset: (id: number, params?: { search?: string; page?: number; page_size?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.search) q.set('search', params.search);
+    if (params?.page) q.set('page', String(params.page));
+    if (params?.page_size) q.set('page_size', String(params.page_size));
+    return apiFetch(`/datasets/${id}/explore?${q.toString()}`);
+  },
   previewDatasetUpload: (formData: FormData) =>
     apiFetch('/datasets/preview', { method: 'POST', body: formData }),
   uploadDataset: (formData: FormData) =>
@@ -104,8 +149,11 @@ export const api = {
   trainMLModel: (config: any) =>
     apiFetch('/ml/train', { method: 'POST', body: JSON.stringify(config) }),
   getMLModels: () => apiFetch('/ml/models'),
-  predictML: (modelName: string, inputData: Record<string, number>) =>
-    apiFetch('/ml/predict', { method: 'POST', body: JSON.stringify({ model_name: modelName, input_data: inputData }) }),
+  predictML: (modelName: string, inputData: Record<string, number>, expectedDataset?: string) =>
+    apiFetch('/ml/predict', {
+      method: 'POST',
+      body: JSON.stringify({ model_name: modelName, input_data: inputData, expected_dataset: expectedDataset }),
+    }),
 
   // Clustering & PCA
   getPCA: (nComponents: number = 3, state: string = 'All', dataset: string = 'historical_2015_16') =>
@@ -165,10 +213,14 @@ export const api = {
   updateSystemSettings: (updates: Record<string, string>) =>
     apiFetch('/admin/settings', { method: 'PUT', body: JSON.stringify(updates) }),
 
-  // Downloads
+  // Downloads (Auth-aware endpoints)
   getExcelReportUrl: () => `${API_BASE}/reports/excel`,
   getPdfReportUrl: () => `${API_BASE}/reports/pdf`,
-  getCsvDataUrl: () => `${API_BASE}/reports/csv`,
+  getCsvDataUrl: (dataset: string = 'udise_2025_26') => `${API_BASE}/reports/csv?dataset=${encodeURIComponent(dataset)}`,
+  getMlCsvReportUrl: () => `${API_BASE}/reports/ml-csv`,
+  getFundingCsvReportUrl: () => `${API_BASE}/reports/funding-csv`,
+  getEtlCsvReportUrl: () => `${API_BASE}/reports/etl-csv`,
+  downloadFile: (url: string, fallbackFilename: string) => downloadWithAuth(url, fallbackFilename),
 
   // Modern Official Datasets (UDISE+ 2023-26, AISHE 2023-24, PLFS 2025, NCP Pop 2011-2036)
   getModernOverview: () => apiFetch('/modern/overview'),

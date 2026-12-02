@@ -11,6 +11,8 @@ from backend.app.core.security import require_role
 from backend.app.models.db_models import ETLJob, DatasetRegistry, User
 from backend.app.services.etl_pipeline import ETLPipeline
 from backend.app.services.stats_engine import get_analysis_dataframe
+import datetime
+import re
 
 router = APIRouter(prefix="/etl", tags=["Data Upload & ETL Laboratory"])
 
@@ -73,7 +75,63 @@ def run_etl_pipeline(
         "dataset_name": config.get("dataset_name") or resolved_key,
     }
     pipeline = ETLPipeline(df)
-    return pipeline.run_pipeline(pipeline_config=run_cfg, db=db, user_email=current_user.email)
+    res = pipeline.run_pipeline(pipeline_config=run_cfg, db=db, user_email=current_user.email)
+
+    # Register cleaned CSV artifact in DatasetRegistry if requested so it appears immediately in Explore Data
+    cleaned_rel = res.get("cleaned_file_path")
+    if cleaned_rel:
+        safe_slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", run_cfg["dataset_name"]).strip("_")
+        cleaned_key = f"cleaned_{safe_slug}"
+        abs_cleaned = os.path.join(settings.BASE_DIR, cleaned_rel)
+        existing_cleaned = db.query(DatasetRegistry).filter(DatasetRegistry.dataset_key == cleaned_key).first()
+        src_title = run_cfg["dataset_name"]
+        if dataset_id is not None:
+            src_ds = db.query(DatasetRegistry).filter(DatasetRegistry.id == dataset_id).first()
+            if src_ds:
+                src_title = src_ds.title
+        if existing_cleaned:
+            existing_cleaned.row_count = res["rows_after"]
+            existing_cleaned.column_count = len(res["columns"])
+            existing_cleaned.file_size_bytes = os.path.getsize(abs_cleaned) if os.path.exists(abs_cleaned) else 0
+            existing_cleaned.quality_summary = {
+                "missing_cells": res["profile_after"]["total_nulls"],
+                "duplicate_rows": res["profile_after"]["duplicate_rows"],
+                "invalid_entries": res["profile_after"]["invalid_values"],
+                "transformations": res["transformations_log"],
+            }
+            existing_cleaned.updated_at = datetime.datetime.utcnow()
+            db.commit()
+            res["cleaned_dataset_id"] = existing_cleaned.id
+        else:
+            new_cleaned = DatasetRegistry(
+                dataset_key=cleaned_key,
+                title=f"{src_title} (ETL Cleaned)",
+                source_name=f"Processed from {src_title}",
+                author=current_user.full_name,
+                license="Processed Analytical Output",
+                version="1.0 (Cleaned)",
+                file_path=cleaned_rel,
+                row_count=res["rows_after"],
+                column_count=len(res["columns"]),
+                file_size_bytes=os.path.getsize(abs_cleaned) if os.path.exists(abs_cleaned) else 0,
+                collection_date="Processed Copy",
+                category="ETL Preprocessed",
+                provenance_notes=f"Cleaned via ETL pipeline by {current_user.email}. Original dataset untouched.",
+                quality_summary={
+                    "missing_cells": res["profile_after"]["total_nulls"],
+                    "duplicate_rows": res["profile_after"]["duplicate_rows"],
+                    "invalid_entries": res["profile_after"]["invalid_values"],
+                    "transformations": res["transformations_log"],
+                },
+                status="Active",
+                updated_at=datetime.datetime.utcnow(),
+            )
+            db.add(new_cleaned)
+            db.commit()
+            db.refresh(new_cleaned)
+            res["cleaned_dataset_id"] = new_cleaned.id
+
+    return res
 
 
 @router.get("/download-cleaned")

@@ -91,8 +91,10 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const [algorithm, setAlgorithm] = useState<string>('RandomForest');
   const [testSize, setTestSize] = useState<number>(0.2);
-  const [nEstimators, setNEstimators] = useState<number>(100);
-  const [maxDepth, setMaxDepth] = useState<number>(5);
+  const [nEstimators, setNEstimators] = useState<number>(200);
+  const [maxDepth, setMaxDepth] = useState<number>(10);
+  const [minSamplesLeaf, setMinSamplesLeaf] = useState<number>(3);
+  const [learningRate, setLearningRate] = useState<number>(0.05);
   const [cParam, setCParam] = useState<number>(1.0);
   const [alphaParam, setAlphaParam] = useState<number>(1.0);
   const [nNeighbors, setNNeighbors] = useState<number>(5);
@@ -194,11 +196,24 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
     setPredictionOutput(null);
 
     const hyperparameters: Record<string, number> = {};
-    if (algorithm === 'RandomForest') hyperparameters.n_estimators = nEstimators;
-    else if (algorithm === 'DecisionTree') hyperparameters.max_depth = maxDepth;
-    else if (algorithm === 'LogisticRegression') hyperparameters.C = cParam;
-    else if (algorithm === 'Ridge') hyperparameters.alpha = alphaParam;
-    else if (algorithm === 'KNN') hyperparameters.n_neighbors = nNeighbors;
+    if (algorithm === 'RandomForest') {
+      hyperparameters.n_estimators = nEstimators;
+      hyperparameters.max_depth = maxDepth;
+      hyperparameters.min_samples_leaf = minSamplesLeaf;
+    } else if (algorithm === 'GradientBoosting') {
+      hyperparameters.n_estimators = nEstimators;
+      hyperparameters.max_depth = Math.min(maxDepth, 6);
+      hyperparameters.learning_rate = learningRate;
+    } else if (algorithm === 'DecisionTree') {
+      hyperparameters.max_depth = maxDepth;
+      hyperparameters.min_samples_leaf = minSamplesLeaf;
+    } else if (algorithm === 'LogisticRegression') {
+      hyperparameters.C = cParam;
+    } else if (algorithm === 'Ridge') {
+      hyperparameters.alpha = alphaParam;
+    } else if (algorithm === 'KNN') {
+      hyperparameters.n_neighbors = nNeighbors;
+    }
 
     try {
       const res = await api.trainMLModel({
@@ -240,7 +255,7 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
     });
 
     try {
-      const res = await api.predictML(activeModel.model_name, payload);
+      const res = await api.predictML(activeModel.model_name, payload, defaultDataset);
       setPredictionOutput(res);
     } catch (err: any) {
       setPredictError(err.message || 'Prediction failed.');
@@ -343,21 +358,71 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                 </div>
               </div>
 
-              {algorithm === 'RandomForest' && (
-                <div>
-                  <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                    <span>Trees (n_estimators)</span>
-                    <span className="font-mono font-semibold text-navy-900">{nEstimators}</span>
+              {(algorithm === 'RandomForest' || algorithm === 'GradientBoosting') && (
+                <div className="space-y-2.5">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                      <span>Trees (n_estimators)</span>
+                      <span className="font-mono font-semibold text-navy-900">{nEstimators}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={50}
+                      max={300}
+                      step={25}
+                      value={nEstimators}
+                      onChange={(e) => setNEstimators(Number(e.target.value))}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    min={25}
-                    max={300}
-                    step={25}
-                    value={nEstimators}
-                    onChange={(e) => setNEstimators(Number(e.target.value))}
-                    className="w-full accent-blue-600 cursor-pointer"
-                  />
+                  <div>
+                    <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                      <span>Max Depth (Regularization)</span>
+                      <span className="font-mono font-semibold text-navy-900">{algorithm === 'GradientBoosting' ? Math.min(maxDepth, 6) : maxDepth}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={3}
+                      max={algorithm === 'GradientBoosting' ? 6 : 16}
+                      step={1}
+                      value={algorithm === 'GradientBoosting' ? Math.min(maxDepth, 6) : maxDepth}
+                      onChange={(e) => setMaxDepth(Number(e.target.value))}
+                      className="w-full accent-blue-600 cursor-pointer"
+                    />
+                  </div>
+                  {algorithm === 'RandomForest' ? (
+                    <div>
+                      <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                        <span>Min Samples / Leaf</span>
+                        <span className="font-mono font-semibold text-navy-900">{minSamplesLeaf}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={10}
+                        step={1}
+                        value={minSamplesLeaf}
+                        onChange={(e) => setMinSamplesLeaf(Number(e.target.value))}
+                        className="w-full accent-blue-600 cursor-pointer"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                        <span>Learning Rate</span>
+                        <span className="font-mono font-semibold text-navy-900">{learningRate}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.01}
+                        max={0.2}
+                        step={0.01}
+                        value={learningRate}
+                        onChange={(e) => setLearningRate(Number(e.target.value))}
+                        className="w-full accent-blue-600 cursor-pointer"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -508,6 +573,9 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                 {activeModel.task_note && (
                   <p className="text-[11px] text-slate-500">{activeModel.task_note}</p>
                 )}
+                {activeModel.fit_diagnosis && (
+                  <p className="text-[11px] text-slate-600 font-medium">{activeModel.fit_diagnosis}</p>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
@@ -565,11 +633,13 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
               ) : (
                 <>
                   <div className="p-3.5">
-                    <span className="text-[11px] text-slate-500 block">Test R²</span>
+                    <span className="text-[11px] text-slate-500 block">Test R² (Variance Explained)</span>
                     <span className="text-lg font-bold text-navy-900 font-mono">{activeModel.metrics.r2_score}</span>
                   </div>
                   <div className="p-3.5">
-                    <span className="text-[11px] text-slate-500 block">MAE</span>
+                    <span className="text-[11px] text-slate-500 block">
+                      MAE {String(activeModel.target_variable).includes('pct') ? '(pp)' : ''}
+                    </span>
                     <span className="text-lg font-bold text-navy-900 font-mono">{activeModel.metrics.mae}</span>
                   </div>
                   <div className="p-3.5">
@@ -577,7 +647,9 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                     <span className="text-lg font-bold text-navy-900 font-mono">{activeModel.metrics.mse ?? '—'}</span>
                   </div>
                   <div className="p-3.5">
-                    <span className="text-[11px] text-slate-500 block">RMSE</span>
+                    <span className="text-[11px] text-slate-500 block">
+                      RMSE {String(activeModel.target_variable).includes('pct') ? '(pp)' : ''}
+                    </span>
                     <span className="text-lg font-bold text-navy-900 font-mono">{activeModel.metrics.rmse}</span>
                   </div>
                   <div className="p-3.5">
@@ -821,6 +893,11 @@ export const MLStudio: React.FC<MLStudioProps> = ({ mode = 'classification', def
                             </span>
                           )}
                         </div>
+                        {predictionOutput.explanation && (
+                          <div className="text-[11px] text-slate-500 text-left max-w-lg">
+                            {predictionOutput.explanation}
+                          </div>
+                        )}
                         {Array.isArray(predictionOutput.warnings) && predictionOutput.warnings.length > 0 && (
                           <div className="p-2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] text-left flex items-start gap-1.5">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />

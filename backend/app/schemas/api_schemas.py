@@ -178,12 +178,15 @@ class EligibilityResult(BaseModel):
     academic_year: Optional[str] = "2024-25"
     source_type: Optional[str] = None
     source_url: Optional[str] = None
+    website_url: Optional[str] = None
     authority_disclaimer: Optional[str] = None
     grant_amount_annual_inr: float
-    status: str  # Fully Eligible, Partially Eligible, Disqualified
+    status: str  # Fully Eligible, Missing Profile Info, Partially Eligible, Disqualified
     match_score: int
     reasons: List[str]
     blocks: List[str]
+    missing_criteria: List[str] = []
+    required_documents: List[str] = []
 
 # --- Statistical Engine Schemas ---
 class DescriptiveStatsResponse(BaseModel):
@@ -262,6 +265,8 @@ class MLTrainResponse(BaseModel):
     dataset: Optional[str] = "historical_2015_16"
     is_proxy_task: Optional[bool] = False
     task_note: Optional[str] = None
+    fit_diagnosis: Optional[str] = None
+    trained_at: Optional[str] = None
     features_used: Optional[List[str]] = None
     n_train: Optional[int] = None
     n_test: Optional[int] = None
@@ -277,14 +282,17 @@ class MLTrainResponse(BaseModel):
 class MLPredictRequest(BaseModel):
     model_name: str
     input_data: Dict[str, float]
+    expected_dataset: Optional[str] = None
 
 class MLPredictResponse(BaseModel):
     model_name: str
     target_variable: Optional[str] = None
+    dataset: Optional[str] = None
     prediction: Any
     probabilities: Optional[Dict[str, float]]
     in_distribution: Optional[bool] = True
     warnings: Optional[List[str]] = []
+    explanation: Optional[str] = None
 
 # --- PCA & Clustering Schemas ---
 class PCARequest(BaseModel):

@@ -896,11 +896,17 @@ def seed_system_settings(db: Session):
 
 
 def seed_primary_ml_model(db: Session):
-    """Ensure the primary UDISE+ 2025-26 Secondary Dropout Random Forest model is trained and saved."""
+    """Ensure the primary regularized UDISE+ 2025-26 Secondary Dropout Random Forest model is trained and saved."""
     primary_name = "RandomForest_dropout_secondary_pct_12feats"
     existing = db.query(MLModel).filter(MLModel.model_name == primary_name).first()
     abs_path = os.path.join(settings.MODELS_DIR, f"{primary_name}.joblib")
-    if existing and os.path.exists(abs_path) and existing.metrics and "mse" in existing.metrics:
+    if (
+        existing
+        and os.path.exists(abs_path)
+        and existing.metrics
+        and existing.metrics.get("schema_version") == "2.0"
+        and (existing.hyperparams or {}).get("max_depth") == 10
+    ):
         return
     if db.query(UdiseDistrict2025).count() < 50:
         return
@@ -915,7 +921,7 @@ def seed_primary_ml_model(db: Session):
         dataset="udise_2025_26",
         test_size=0.2,
         random_state=42,
-        hyperparams={"n_estimators": 100},
+        hyperparams={"n_estimators": 200, "max_depth": 10, "min_samples_leaf": 3},
         user_email="system",
     )
 

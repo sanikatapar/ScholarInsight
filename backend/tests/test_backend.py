@@ -540,6 +540,23 @@ def test_eligibility_levels_domicile_and_funding_capacity(db):
     from backend.app.main import app
     client = TestClient(app)
 
+    # Verify Missing Profile Info when UG applicant omits domicile_state (UGC-ISHAN-UDAY)
+    r_missing = client.post("/api/eligibility/evaluate", json={
+        "annual_family_income_inr": 200000,
+        "academic_percentage": 80.0,
+        "category": "General",
+        "gender": "Female",
+        "education_level": "Undergraduate / Postgraduate",
+        "domicile_state": None,
+        "is_differently_abled": False,
+    })
+    assert r_missing.status_code == 200
+    rows_m = {r["scheme_code"]: r for r in r_missing.json()}
+    assert rows_m["UGC-ISHAN-UDAY"]["status"] == "Missing Profile Info"
+    assert len(rows_m["UGC-ISHAN-UDAY"]["missing_criteria"]) >= 1
+    assert len(rows_m["UGC-ISHAN-UDAY"]["required_documents"]) >= 3
+    assert rows_m["UGC-ISHAN-UDAY"]["website_url"].startswith("https://")
+
     # Pre-Matric applicant should NOT be marked Fully Eligible for Technical Degree scheme (AICTE-PRAGATI-GIRLS)
     r_el = client.post("/api/eligibility/evaluate", json={
         "annual_family_income_inr": 150000,
@@ -556,15 +573,29 @@ def test_eligibility_levels_domicile_and_funding_capacity(db):
     assert rows["AICTE-PRAGATI-GIRLS"]["status"] != "Fully Eligible"
     assert rows["UGC-ISHAN-UDAY"]["status"] == "Disqualified"
 
-    # Funding simulation with explicit avg_grant_inr and uncovered demand / remaining budget
-    r_fund = client.post("/api/funding/simulate", json={
-        "scenario_name": "QA Budget Cap Check",
+    # Unauthenticated funding simulation must be rejected (401), authenticated Analyst succeeds (200)
+    assert client.post("/api/funding/simulate", json={
+        "scenario_name": "Blocked Unauth",
         "income_ceiling_inr": 300000,
         "merit_cutoff_pct": 55.0,
         "coverage_rate_pct": 80.0,
-        "total_budget_allocated_inr": 1000000000,  # 100 Cr -> guaranteed deficit
+        "total_budget_allocated_inr": 1000000000,
         "avg_grant_inr": 20000,
-    })
+    }).status_code == 401
+
+    tok = client.post("/api/auth/login", json={"email": "analyst@scholarinsight.gov.in", "password": "Analyst@2026"}).json()["access_token"]
+    r_fund = client.post(
+        "/api/funding/simulate",
+        json={
+            "scenario_name": "QA Budget Cap Check",
+            "income_ceiling_inr": 300000,
+            "merit_cutoff_pct": 55.0,
+            "coverage_rate_pct": 80.0,
+            "total_budget_allocated_inr": 1000000000,  # 100 Cr -> guaranteed deficit
+            "avg_grant_inr": 20000,
+        },
+        headers={"Authorization": f"Bearer {tok}"},
+    )
     assert r_fund.status_code == 200
     fj = r_fund.json()
     assert fj["is_simulation"] is True
@@ -584,6 +615,131 @@ def test_spa_fallback_routing_and_api_404():
     assert "text/html" in r_spa.headers.get("content-type", "")
     r_api_404 = client.get("/api/nonexistent-endpoint")
     assert r_api_404.status_code == 404
+
+
+def test_gradient_boosting_schema_guard_last_admin_and_upload_etl_explore_flow(db):
+    from fastapi.testclient import TestClient
+    from backend.app.main import app
+    from backend.app.services.ml_engine import PRIMARY_DROPOUT_FEATURES
+
+    client = TestClient(app)
+    a_tok = client.post("/api/auth/login", json={"email": "analyst@scholarinsight.gov.in", "password": "Analyst@2026"}).json()["access_token"]
+    ad_tok = client.post("/api/auth/login", json={"email": "admin@scholarinsight.gov.in", "password": "Admin@2026"}).json()["access_token"]
+    a_hdr = {"Authorization": f"Bearer {a_tok}"}
+    ad_hdr = {"Authorization": f"Bearer {ad_tok}"}
+
+    # 1. ML endpoints require auth (401 without token) and enforce dataset schema compatibility
+    assert client.post("/api/ml/train", json={"task_type": "regression", "algorithm": "GradientBoosting", "target_variable": "dropout_secondary_pct", "feature_variables": PRIMARY_DROPOUT_FEATURES, "dataset": "udise_2025_26"}).status_code == 401
+    r_gb = client.post(
+        "/api/ml/train",
+        json={
+            "task_type": "regression",
+            "algorithm": "GradientBoosting",
+            "target_variable": "dropout_secondary_pct",
+            "feature_variables": PRIMARY_DROPOUT_FEATURES,
+            "dataset": "udise_2025_26",
+            "hyperparameters": {"n_estimators": 100, "max_depth": 3, "learning_rate": 0.05},
+        },
+        headers=a_hdr,
+    )
+    assert r_gb.status_code == 200
+    gb_json = r_gb.json()
+    assert gb_json["algorithm"] == "GradientBoosting"
+    assert "fit_diagnosis" in gb_json and gb_json["fit_diagnosis"]
+
+    # Incompatible dataset prediction rejected cleanly (400)
+    r_bad_pred = client.post(
+        "/api/ml/predict",
+        json={
+            "model_name": gb_json["model_name"],
+            "input_data": {f: 75.0 for f in PRIMARY_DROPOUT_FEATURES},
+            "expected_dataset": "historical_2015_16",
+        },
+        headers=a_hdr,
+    )
+    assert r_bad_pred.status_code == 400
+
+    # Valid prediction includes explanation
+    r_good_pred = client.post(
+        "/api/ml/predict",
+        json={
+            "model_name": gb_json["model_name"],
+            "input_data": {f: 75.0 for f in PRIMARY_DROPOUT_FEATURES},
+            "expected_dataset": "udise_2025_26",
+        },
+        headers=a_hdr,
+    )
+    assert r_good_pred.status_code == 200
+    assert "explanation" in r_good_pred.json()
+
+    # 2. Student's t-test with Levene variance diagnostic & small-n handling
+    df_u = get_analysis_dataframe(db, dataset="udise_2025_26")
+    st_res = run_hypothesis_test(df_u, {
+        "test_type": "student_t_test",
+        "feature_x": "dropout_secondary_pct",
+        "group_column": "state_name",
+        "group1_value": "Kerala",
+        "group2_value": "Assam",
+        "alpha": 0.05,
+    })
+    assert "levene_p_value" in st_res["details"]
+    assert "Caution: Small sample size" in st_res["interpretation"]
+
+    # 3. Last active Admin protection & export settings enforcement
+    users = client.get("/api/users", headers=ad_hdr).json()
+    admin_row = next(u for u in users if u["email"] == "admin@scholarinsight.gov.in")
+    assert client.patch(f"/api/users/{admin_row['id']}", json={"is_active": False}, headers=ad_hdr).status_code == 400
+
+    # Temporarily disable Analyst exports and verify 403 -> restore
+    try:
+        assert client.put("/api/admin/settings", json={"allow_analyst_exports": "false"}, headers=ad_hdr).status_code == 200
+        assert client.get("/api/reports/csv", headers=a_hdr).status_code == 403
+        assert client.get("/api/reports/ml-csv", headers=ad_hdr).status_code == 200
+    finally:
+        client.put("/api/admin/settings", json={"allow_analyst_exports": "true"}, headers=ad_hdr)
+
+    assert client.get("/api/reports/ml-csv", headers=a_hdr).status_code == 200
+    assert client.get("/api/reports/funding-csv", headers=a_hdr).status_code == 200
+    assert client.get("/api/reports/etl-csv", headers=a_hdr).status_code == 200
+
+    # 4. Admin Upload -> ETL Preprocess -> Auto-registered Cleaned Dataset -> Explore Data Pagination
+    raw_csv = b"state_name,district_name,score\nKerala,Ernakulam,95.0\nKerala,Ernakulam,95.0\nBihar,Patna,\n"
+    up = client.post(
+        "/api/datasets/upload",
+        files={"file": ("e2e_flow.csv", raw_csv, "text/csv")},
+        data={"title": "E2E Flow Test", "description": "QA", "source_name": "QA", "reference_year": "2025-26", "category": "QA"},
+        headers=ad_hdr,
+    )
+    assert up.status_code == 200
+    up_id = up.json()["id"]
+    cleaned_id = None
+    try:
+        etl = client.post(
+            "/api/etl/run",
+            json={
+                "dataset_id": up_id,
+                "remove_duplicates": True,
+                "imputation": [{"columns": ["score"], "strategy": "median"}],
+                "encoding": {"columns": ["state_name"], "method": "frequency"},
+                "scaling": {"columns": ["score"], "type": "standard"},
+                "save_cleaned": True,
+            },
+            headers=ad_hdr,
+        )
+        assert etl.status_code == 200
+        ej = etl.json()
+        assert ej["rows_before"] == 3 and ej["rows_after"] == 2
+        cleaned_id = ej.get("cleaned_dataset_id")
+        assert cleaned_id is not None
+
+        exp = client.get(f"/api/datasets/{cleaned_id}/explore?search=Ernakulam&page=1&page_size=10", headers=a_hdr)
+        assert exp.status_code == 200
+        assert exp.json()["total_filtered"] == 1
+        assert "state_name_freq" in exp.json()["columns"]
+    finally:
+        if cleaned_id:
+            client.delete(f"/api/datasets/{cleaned_id}", headers=ad_hdr)
+        client.delete(f"/api/datasets/{up_id}", headers=ad_hdr)
 
 
 

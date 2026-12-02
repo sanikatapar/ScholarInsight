@@ -137,13 +137,22 @@ def get_dataset(dataset_id: int, db: Session = Depends(get_db)):
     return ds
 
 
+def _safe_abs_dataset_path(stored_path: str) -> str:
+    abs_path = stored_path if os.path.isabs(stored_path) else os.path.join(settings.BASE_DIR, stored_path)
+    real_base = os.path.realpath(settings.BASE_DIR)
+    real_target = os.path.realpath(abs_path)
+    if not (real_target == real_base or real_target.startswith(real_base + os.sep)):
+        raise HTTPException(status_code=403, detail="Invalid dataset file path.")
+    return real_target
+
+
 @router.get("/{dataset_id}/preview")
 def preview_registered_dataset(dataset_id: int, limit: int = 20, db: Session = Depends(get_db)):
     ds = db.query(DatasetRegistry).filter(DatasetRegistry.id == dataset_id).first()
     if not ds:
         raise HTTPException(status_code=404, detail="Dataset not found")
 
-    abs_path = ds.file_path if os.path.isabs(ds.file_path) else os.path.join(settings.BASE_DIR, ds.file_path)
+    abs_path = _safe_abs_dataset_path(ds.file_path)
     if not os.path.exists(abs_path):
         raise HTTPException(status_code=404, detail="Backing dataset file not found on disk")
 
@@ -163,6 +172,82 @@ def preview_registered_dataset(dataset_id: int, limit: int = 20, db: Session = D
         "columns": list(df.columns),
         "rows": rows,
         "quality_summary": ds.quality_summary,
+    }
+
+
+@router.get("/{dataset_id}/explore")
+def explore_registered_dataset(
+    dataset_id: int,
+    search: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 25,
+    db: Session = Depends(get_db),
+):
+    """Searchable, paginated exploration & numeric profiling for any registered tabular dataset (uploaded or ETL-cleaned)."""
+    ds = db.query(DatasetRegistry).filter(DatasetRegistry.id == dataset_id).first()
+    if not ds:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+
+    abs_path = _safe_abs_dataset_path(ds.file_path)
+    if not os.path.exists(abs_path):
+        raise HTTPException(status_code=404, detail="Backing dataset file not found on disk")
+
+    ext = os.path.splitext(abs_path)[1].lower()
+    if ext == ".csv":
+        df = pd.read_csv(abs_path)
+    elif ext in (".xlsx", ".xls"):
+        df = pd.read_excel(abs_path)
+    else:
+        raise HTTPException(status_code=400, detail=f"Tabular exploration not supported for '{ext}' files.")
+
+    if search and search.strip():
+        q = search.strip().lower()
+        mask = df.apply(lambda row: row.astype(str).str.lower().str.contains(q, regex=False).any(), axis=1)
+        df_filtered = df[mask]
+    else:
+        df_filtered = df
+
+    total_filtered = int(len(df_filtered))
+    safe_page = max(1, page)
+    safe_size = min(max(1, page_size), 200)
+    start = (safe_page - 1) * safe_size
+    page_df = df_filtered.iloc[start:start + safe_size]
+
+    numeric_cols = [str(c) for c in df.select_dtypes(include=["number"]).columns]
+    missing_counts = {str(k): int(v) for k, v in df.isna().sum().items() if int(v) > 0}
+
+    numeric_stats = {}
+    for col in numeric_cols[:8]:
+        s = pd.to_numeric(df_filtered[col], errors="coerce").dropna()
+        if not s.empty:
+            numeric_stats[col] = {
+                "mean": round(float(s.mean()), 2),
+                "median": round(float(s.median()), 2),
+                "min": round(float(s.min()), 2),
+                "max": round(float(s.max()), 2),
+            }
+
+    return {
+        "dataset": {
+            "id": ds.id,
+            "dataset_key": ds.dataset_key,
+            "title": ds.title,
+            "source_name": ds.source_name,
+            "version": ds.version,
+            "collection_date": ds.collection_date,
+            "category": ds.category,
+            "status": ds.status,
+            "total_rows": int(len(df)),
+            "total_columns": int(len(df.columns)),
+        },
+        "columns": [str(c) for c in df.columns],
+        "numeric_columns": numeric_cols,
+        "missing_counts": missing_counts,
+        "numeric_stats": numeric_stats,
+        "total_filtered": total_filtered,
+        "page": safe_page,
+        "page_size": safe_size,
+        "rows": json.loads(page_df.to_json(orient="records", date_format="iso")),
     }
 
 
@@ -394,8 +479,9 @@ def delete_dataset(
         raise HTTPException(status_code=404, detail="Dataset not found")
 
     title = ds.title
-    abs_path = os.path.join(settings.BASE_DIR, ds.file_path)
-    if abs_path.startswith(UPLOAD_DIR) and os.path.exists(abs_path):
+    abs_path = _safe_abs_dataset_path(ds.file_path)
+    is_cleaned_copy = os.path.basename(abs_path).startswith("cleaned_") and abs_path.startswith(os.path.realpath(settings.PROCESSED_DATA_DIR))
+    if (abs_path.startswith(os.path.realpath(UPLOAD_DIR)) or is_cleaned_copy) and os.path.exists(abs_path):
         try:
             os.remove(abs_path)
         except OSError:

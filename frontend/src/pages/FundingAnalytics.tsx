@@ -32,6 +32,14 @@ export const FundingAnalytics: React.FC = () => {
   };
 
   const runSimulation = async () => {
+    if (allocatedBudgetCr < 0 || !Number.isFinite(allocatedBudgetCr)) {
+      setError('Available budget must be zero or greater.');
+      return;
+    }
+    if (avgGrantInr <= 0 || !Number.isFinite(avgGrantInr)) {
+      setError('Assumed grant per student must be greater than zero.');
+      return;
+    }
     setSimulating(true);
     setError(null);
     try {
@@ -283,11 +291,16 @@ export const FundingAnalytics: React.FC = () => {
         </div>
       </div>
 
-      {/* Scenario Comparison Table */}
+        {/* Scenario Comparison Table */}
       <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-3">
-        <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
-          <GitCompare className="w-4 h-4 text-navy-700" />
-          <h3 className="text-sm font-semibold text-navy-900">Recorded Simulation Scenarios</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <GitCompare className="w-4 h-4 text-navy-700" />
+            <h3 className="text-sm font-semibold text-navy-900">Recorded Simulation Scenarios</h3>
+          </div>
+          <span className="text-[11px] text-slate-500">
+            Assumptions: school-age share = 30% of Census population; demographic proxy take-up scaled by income &amp; merit parameters (simulation only).
+          </span>
         </div>
 
         {savedScenarios.length > 0 ? (

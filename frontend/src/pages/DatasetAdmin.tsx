@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '@/services/api';
-import { Upload, RefreshCw, Trash2, Eye, CheckCircle2, AlertTriangle, X, Sliders, Download } from 'lucide-react';
+import { Upload, RefreshCw, Trash2, Eye, CheckCircle2, AlertTriangle, X, Sliders, Download, ExternalLink } from 'lucide-react';
 
 export const DatasetAdmin: React.FC = () => {
   const [datasets, setDatasets] = useState<any[]>([]);
@@ -616,16 +617,28 @@ export const DatasetAdmin: React.FC = () => {
               )}
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
               {etlResult?.cleaned_file_path ? (
-                <a
-                  href={api.getCleanedEtlUrl(etlResult.dataset_name)}
-                  download
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download Cleaned CSV</span>
-                </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => api.downloadFile(api.getCleanedEtlUrl(etlResult.dataset_name), `cleaned_${etlResult.dataset_name}.csv`)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Cleaned CSV</span>
+                  </button>
+                  {etlResult.cleaned_dataset_id && (
+                    <Link
+                      to={`/explore?tab=custom:${etlResult.cleaned_dataset_id}`}
+                      onClick={() => setEtlDataset(null)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100"
+                    >
+                      <span>Open in Explore Data</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  )}
+                </div>
               ) : (
                 <span />
               )}
